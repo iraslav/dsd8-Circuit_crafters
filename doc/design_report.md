@@ -1,6 +1,7 @@
 # Design report — DSD-8 Processor
 
-*Team: Circuit Crafters &nbsp;&nbsp; Date: 2026-11-27*
+*Team: Circuit Crafters — Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza*
+*Date: 2026-11-27*
 
 *(Written against the completed implementation; every number quoted is a
 measured result from the repository's own tools — see

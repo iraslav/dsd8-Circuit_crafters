@@ -1,8 +1,17 @@
-// Shared types + API client for DSD-8 Studio. Every processor value the UI
-// shows arrives from these endpoints, which serve data produced by the real
-// assembler, the golden simulator, and iverilog simulation of the actual RTL.
+// Shared types + API client for the DSD-8 Processor — Circuit Crafters dashboard.
+// Every processor value the UI shows arrives from these endpoints, which serve
+// data produced by the real assembler, the golden simulator, and iverilog
+// simulation of the actual RTL.
 
 export interface ListingRow { addr: number; word: string; text: string }
+export interface AsmError { line: number; message: string }
+export interface AssembleResult {
+  ok: boolean
+  listing: ListingRow[]
+  labels: Record<string, number>
+  n_words: number
+  errors: AsmError[]
+}
 export interface GoldenState {
   registers: number[]
   flags: { Z: number; N: number; C: number; V: number }
@@ -53,11 +62,15 @@ export interface SimResult {
   final: { regs: number[]; flags: string; cycles: number; halted: boolean } | null
   perf: Perf
 }
+export interface StudentRow {
+  id: string; purpose: string; expected: string; actual: string; status: string
+}
 export interface VerifResult {
   unit: { name: string; result: string }[]
   conformance: { name: string; result: string }[]
   alu_coverage: string[]
   bugs: { count: number; by_found_by: Record<string, number> } | null
+  student?: StudentRow[]
   unit_error?: string
   conformance_error?: string
 }
@@ -88,6 +101,7 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 
 export const api = {
   programs: (): Promise<{ name: string; tag: string }[]> => fetch('/api/programs').then(r => r.json()),
+  assemble: (source: string): Promise<AssembleResult> => post('/api/assemble', { source }),
   load: (name?: string, source?: string): Promise<LoadResult> => post('/api/load', { name, source }),
   sim: (cycles: number): Promise<SimResult> => post('/api/sim', { cycles }),
   verify: (): Promise<VerifResult> => post('/api/verify/run'),
@@ -121,3 +135,4 @@ export function decode(ir: number) {
 }
 
 export const hex = (v: number, w: number) => v.toString(16).toUpperCase().padStart(w, '0')
+export const TEAM = 'Circuit Crafters'

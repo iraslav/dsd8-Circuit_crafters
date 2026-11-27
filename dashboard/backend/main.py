@@ -105,6 +105,16 @@ class AssembleBody(BaseModel):
     source: str
 
 
+@app.get("/api/program-source/{name}")
+def program_source(name: str):
+    """The .asm SOURCE text of a built-in program, for the editor's example loader."""
+    for base in (DEMO_DIR, SAMPLE_DIR):
+        p = base / f"{name}.asm"
+        if p.exists():
+            return {"source": p.read_text()}
+    raise HTTPException(404, f"no program named {name!r}")
+
+
 @app.post("/api/assemble")
 def assemble(body: AssembleBody):
     """Editor diagnostics: full listing + ALL errors with line numbers.

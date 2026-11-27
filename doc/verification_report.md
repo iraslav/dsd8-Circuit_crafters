@@ -1,6 +1,7 @@
 # Verification report — DSD-8 Processor
 
-*Team: Circuit Crafters &nbsp;&nbsp; Date: 2026-11-27*
+*Team: Circuit Crafters — Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza*
+*Date: 2026-11-27*
 
 *(All commands and raw outputs are recorded in `doc/progress_log.md`;
 every claim below was re-run on 2026-11-27 with iverilog 14.0,
@@ -134,6 +135,20 @@ What is **not** verified, and why the remaining risk is acceptable:
   claim.
 - **Pipelining.** Explicitly out of scope per §4.3 (post-conformance
   only); hazards were never designed for.
+
+## 5b. Student-authored assembly regression suite
+
+Ten programs written by the team (`tests/student/S01–S10`, runner
+`scripts/run_student_tests.py`, generated table
+`doc/student_test_results.md`): ALU add boundaries, SUB/CMP borrow
+convention, R0-writable + MOV/NOT, PC/branch control, data-memory edge
+cases, shifts and popcount, I/O independence, the SLOW_ECHO handshake,
+HLT semantics, and a 6×7 integration multiply. Every test carries an ID,
+purpose, input conditions, expected behaviour and actual result, must
+produce LEDs = 0xA5 (its internal checks all passing), and must be
+trace-identical to the golden model. **10/10 PASS.** Two authoring bugs in
+the team's own first version (a register-reuse mistake and a miscount) were
+caught by the suite itself and are logged honestly (#17, #18).
 
 ## 6. Bug log summary
 

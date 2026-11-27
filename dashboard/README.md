@@ -1,4 +1,4 @@
-# DSD-8 Studio — how to run
+# DSD-8 Processor — Circuit Crafters · Dashboard ("DSD-8 Studio" is the interface name) — how to run
 
 ## 1. What you need (already present on the development machine)
 
