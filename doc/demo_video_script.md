@@ -8,14 +8,14 @@ repository — no fabricated data. Suggested total: ~8 minutes 30 seconds.
 | # | Segment | What is shown | Source of truth | Time |
 |---|---------|---------------|-----------------|------|
 | 1 | Title + project intro | what the DSD-8 is (8-bit Harvard, 16 opcodes, frozen ISA), the one-sentence thesis: *built and proven against a golden trace* | slides from `report/index.html` §1 | 0:45 |
-| 2 | Architecture walkthrough | block diagram (Figure 1), fetch path vs execute path, where the control unit sits | `report/index.html` Figure 1 / dashboard Architecture tab | 1:00 |
+| 2 | Architecture walkthrough | block diagram (Figure 1), fetch path vs execute path, where the control unit sits | `report/index.html` Figure 1 / “Processor Architecture” tab | 1:00 |
 | 3 | Program loading + assembler | assemble `tests/demo/demo1_multiply_leds.asm` live; show the listing (addr · word · assembly) | `python tools/dsd8asm.py ... --listing` | 0:45 |
-| 4 | Fetch/decode/execute on the dashboard | load demo1 in DSD-8 Studio, step ~10 cycles in the Cycle Explorer: PC, IR decode, control signals, retire pulses | dashboard (real iverilog run) | 1:30 |
-| 5 | ALU + register changes | single-step an ADD: operands read from ports 1/2 (R18), result + Z N C V written back; freeze frame of the trace line | dashboard Module Inspector | 0:45 |
-| 6 | Memory + branches | bubble sort demo (demo3): DMEM writes in the Program & Memory tab, taken/not-taken branch, loop timing | dashboard + golden trace | 1:15 |
+| 4 | Fetch/decode/execute on the dashboard | load demo1 in DSD-8 Studio, step ~10 cycles in the “Execution & Cycles”: PC, IR decode, control signals, retire pulses | dashboard (real iverilog run) | 1:30 |
+| 5 | ALU + register changes | single-step an ADD: operands read from ports 1/2 (R18), result + Z N C V written back; freeze frame of the trace line | “Components” tab | 0:45 |
+| 6 | Memory + branches | bubble sort demo (demo3): DMEM writes in the state panel in “Execution & Cycles”, taken/not-taken branch, loop timing | dashboard + golden trace | 1:15 |
 | 7 | I/O + handshake | demo4 UART "Hi!" on the terminal; SLOW_ECHO stall visible in the waveform lane (`stall=1` while `io_ready=0`) | `scripts/run_demo.py` output + dashboard | 1:00 |
-| 8 | Verification results | 11/11 unit TBs, 2/2 conformance byte-identical, ALU coverage counters (12,136 vectors, corners in both slots), lint clean | dashboard Verification tab (live script runs) | 1:00 |
-| 9 | Performance | CPI 1.002 measured, per-opcode histogram, stall cycles; simulated-vs-wall-clock distinction | dashboard Performance tab | 0:45 |
+| 8 | Verification results | 11/11 unit TBs, 2/2 conformance byte-identical, ALU coverage counters (12,136 vectors, corners in both slots), lint clean | “Verification & Testing” tab (live script runs) | 1:00 |
+| 9 | Performance | CPI 1.002 measured, per-opcode histogram, stall cycles; simulated-vs-wall-clock distinction | “Performance” tab | 0:45 |
 | 10 | Filter extension + close | Digital Filter Studio: design a Butterworth LP, apply to sine-mix, show 3.01 dB @ cutoff / 39.7 dB @ 120 Hz; restate separation from the graded CPU | dashboard Filter Studio | 1:00 |
 
 ## Speaking script skeleton (per segment: claim → evidence → number)
