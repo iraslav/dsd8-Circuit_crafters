@@ -1,0 +1,7 @@
+build/
+node_modules/
+dashboard/backend/work/
+dashboard/frontend/dist/
+__pycache__/
+*.vvp
+uvicorn.log
