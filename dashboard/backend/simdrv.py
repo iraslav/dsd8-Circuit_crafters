@@ -12,6 +12,7 @@ it makes stepping stateless and exact.
 """
 import hashlib
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -33,6 +34,50 @@ def get_tools():
         import dsd8sim
         _cache = (dsd8asm, dsd8sim)
     return _cache
+
+
+def assemble_diagnostics(source: str) -> dict:
+    """Assemble with full error diagnostics for the editor UI.
+
+    Returns {ok, listing, labels, n_words, errors:[{line, message}]}.
+    Walks the source with the instructor assembler's own tokenize/encode so
+    ALL errors are collected with line numbers (no fake assembler, no
+    reimplementation of the ISA)."""
+    dsd8asm, _ = get_tools()
+    errors = []
+    labels: dict = {}
+    instr_lines = []      # (line_no, mnemonic, operands, addr)
+    listing = []
+    words = []
+    addr = 0
+    for line_no, raw in enumerate(source.splitlines(), start=1):
+        label, mnemonic, operands = dsd8asm.tokenize(raw, line_no)
+        if label:
+            if label in labels:
+                errors.append({"line": line_no, "message": f"label '{label}' redefined"})
+            labels[label] = addr
+        if mnemonic:
+            mu = mnemonic.upper()
+            if mu not in dsd8asm.OPCODES and mu not in dsd8asm.BRANCHES and mu not in ("MOV", "NOT"):
+                errors.append({"line": line_no, "message": f"unknown mnemonic '{mu}'"})
+                addr += 1          # keep following addresses aligned
+                continue
+            instr_lines.append((line_no, mu, operands, addr))
+            addr += 1
+    for line_no, mnemonic, operands, a in instr_lines:
+        try:
+            w, text = dsd8asm.encode(mnemonic, operands, a, labels, line_no)
+            words.append(w)
+            listing.append({"addr": a, "word": f"{w:04X}", "text": text})
+        except dsd8asm.AsmError as e:
+            errors.append({"line": line_no, "message": str(e).split(": ", 1)[-1]})
+    return {
+        "ok": len(errors) == 0,
+        "listing": listing,
+        "labels": labels,
+        "n_words": len(words),
+        "errors": sorted(errors, key=lambda e: e["line"]),
+    }
 
 
 def prepare(source: str) -> dict:
