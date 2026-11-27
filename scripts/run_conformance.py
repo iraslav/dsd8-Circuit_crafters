@@ -67,11 +67,18 @@ def assemble_and_simulate_gold(asm_path, work_dir):
     return hex_path, gold_path, None
 
 
-def compile_and_simulate_dut(hex_path, work_dir, test_name):
+def compile_and_simulate_dut(hex_path, work_dir, test_name, harness=None):
     dut_trace = work_dir / "dut.trace"      # the harness's default (relative) name
     sim_bin = work_dir / (test_name + ".vvp")
 
-    sources = [str(RTL / f) for f in RTL_SOURCES] + [str(PERIPHERALS), str(TB)]
+    # harness: None        -> the instructor's frozen tb/tb_dsd8.v (default)
+    #          "fixed"     -> sim/tb_dsd8_fixed.v (team working copy carrying
+    #                         the one-line Bug #3 `#1;` fix; module tb_dsd8_fixed)
+    if harness == "fixed":
+        harness_path = REPO_ROOT / "sim" / "tb_dsd8_fixed.v"
+    else:
+        harness_path = TB
+    sources = [str(RTL / f) for f in RTL_SOURCES] + [str(PERIPHERALS), str(harness_path)]
     for src in sources:
         if not pathlib.Path(src).exists():
             return None, f"missing source file: {src}"
@@ -123,6 +130,10 @@ def first_diff(gold_path, dut_path):
 def main():
     ap = argparse.ArgumentParser(description="Run the DSD-8 conformance suite")
     ap.add_argument("filter", nargs="?", help="only run the test whose filename stem matches this")
+    ap.add_argument("--harness", choices=("frozen", "fixed"), default="frozen",
+                    help="frozen = instructor's tb/tb_dsd8.v (default); "
+                         "fixed = sim/tb_dsd8_fixed.v (team working copy with the "
+                         "Bug #3 `#1;` fix -- not instructor-approved)")
     args = ap.parse_args()
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
@@ -149,7 +160,8 @@ def main():
                 results.append((name, "ERROR", err))
                 continue
 
-            dut_path, err = compile_and_simulate_dut(hex_path, BUILD_DIR, name)
+            dut_path, err = compile_and_simulate_dut(hex_path, BUILD_DIR, name,
+                                                     harness=args.harness)
             if err:
                 results.append((name, "ERROR", err))
                 continue
