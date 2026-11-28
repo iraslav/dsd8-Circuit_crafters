@@ -9,15 +9,15 @@ import { FilterPage } from './pages/Filter'
 import { ProjectInfoPage } from './pages/ProjectInfo'
 
 const NAV = [
-  ['home', 'Home'],
-  ['arch', 'Processor Architecture'],
-  ['assembly', 'Assembly Programs'],
-  ['execution', 'Execution & Cycles'],
+  ['home', 'Overview'],
+  ['arch', 'Architecture'],
+  ['assembly', 'Assembly'],
+  ['execution', 'Execution'],
   ['components', 'Components'],
   ['perf', 'Performance'],
-  ['verify', 'Verification & Testing'],
-  ['filter', 'Tunable Digital Filter'],
-  ['info', 'Project Information'],
+  ['verify', 'Verification'],
+  ['filter', 'Digital Filter'],
+  ['info', 'About Project'],
 ] as const
 
 export default function App() {
@@ -44,7 +44,6 @@ export default function App() {
     return () => clearTimeout(t)
   }, [playing, idx, speed, sim])
 
-  // load a built-in program by name
   const doLoadNamed = async (name: string) => {
     setBusy(true); setErr(''); setPlaying(false)
     try {
@@ -55,7 +54,6 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  // load arbitrary source text (the assembly editor)
   const doLoadSource = async (source: string) => {
     setBusy(true); setErr(''); setPlaying(false)
     try {
@@ -66,7 +64,6 @@ export default function App() {
     finally { setBusy(false) }
   }
 
-  // architectural flags + registers replayed up to the current cycle
   const { flagsNow, regsAfter } = useMemo(() => {
     if (!sim) return { flagsNow: '0000', regsAfter: [0, 0, 0, 0, 0, 0, 0, 0] }
     const cyc = sim.cycles[idx].cyc
@@ -83,14 +80,12 @@ export default function App() {
 
   return (
     <>
-      <div className="masthead">
-        <h1>DSD-8 Processor <span className="team">— {TEAM}</span></h1>
-        <div className="sub">
-          8-bit Harvard microprocessor in Verilog · verified against the golden reference
-          simulator · this dashboard runs the actual RTL under Icarus Verilog ·
-          Digital System Design, weeks 11–16
-        </div>
-      </div>
+      <header className="masthead">
+        <h1>DSD-8 Processor</h1>
+        <span className="team">Circuit Crafters</span>
+        <span className="desc">An 8-bit processor designed and implemented using Verilog HDL,
+        with an integrated tunable digital filter.</span>
+      </header>
 
       <nav className="tabs">
         {NAV.map(([id, label]) => (
@@ -125,10 +120,9 @@ export default function App() {
       {tab === 'info' && <ProjectInfoPage />}
 
       <div className="footer">
-        Data provenance: tools/dsd8asm.py (instructor assembler) · tools/dsd8sim.py (golden
-        reference) · iverilog simulation of rtl/ via sim/tb_dashboard.v instrumentation ·
-        scipy for the software filter. “Circuit Crafters” is the team name; the graded
-        deliverables are the Verilog processor and its verification evidence.
+        All processor values on this site come from real iverilog simulation of rtl/, checked
+        against the golden reference simulator. The digital filter is a software feature
+        (scipy) integrated into the same application.
       </div>
     </>
   )
