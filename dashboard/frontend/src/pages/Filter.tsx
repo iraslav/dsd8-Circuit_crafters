@@ -41,6 +41,24 @@ export function FilterPage() {
     try { setApplied(await api.apply(design, sig.x, filtfilt)) }
     catch (e: any) { setErr(String(e.message ?? e)) }
   }
+
+  // never-empty charts: a demonstration-ready default design is applied as
+  // soon as a signal is available, and the existing design re-applies to every
+  // newly loaded signal
+  useEffect(() => {
+    if (!sig) return
+    let cancelled = false
+    const ensure = async () => {
+      try {
+        const d = design ?? (await api.design({ method: 'butter', ftype: 'lowpass', order: 4, wn: 40, fs: sig.fs }))
+        if (cancelled) return
+        setDesign(d)
+        setApplied(await api.apply(d, sig.x, filtfilt))
+      } catch (e: any) { setErr(String(e.message ?? e)) }
+    }
+    ensure()
+    return () => { cancelled = true }
+  }, [sig])
   const doUpload = async () => {
     setErr(''); try {
       const r = await api.uploadCsv(csv)
