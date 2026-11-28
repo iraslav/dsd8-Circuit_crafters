@@ -20,6 +20,26 @@ const NAV = [
   ['info', 'About Project'],
 ] as const
 
+// friendly fallback when a section that needs simulation data is opened
+// before the first (auto-started) run has finished
+function EmptyState({ go }: { go: (tab: string) => void }) {
+  return (
+    <div className="panel">
+      <h3>Simulation starting…</h3>
+      <p className="dim" style={{ margin: '0 0 12px' }}>
+        This section shows data from a real RTL simulation. The first demonstration
+        program is loading — if it hasn't started (for example because the backend was
+        offline), start it here:
+      </p>
+      <div className="controls">
+        <button className="primary" onClick={() => go('home')}>Go to Overview → Start Demonstration</button>
+      </div>
+      <p className="note">Nothing on this page is ever fabricated: the numbers appear once
+      the actual iverilog run completes.</p>
+    </div>
+  )
+}
+
 export default function App() {
   const [programs, setPrograms] = useState<{ name: string; tag: string }[]>([])
   const [loaded, setLoaded] = useState<LoadResult | null>(null)
@@ -32,6 +52,7 @@ export default function App() {
   const [err, setErr] = useState('')
   const [verif, setVerif] = useState<VerifResult | null>(null)
   const [backend, setBackend] = useState<'checking' | 'up' | 'down'>('checking')
+  const [autoStarted, setAutoStarted] = useState(false)
 
   const checkHealth = () => {
     setBackend('checking')
@@ -49,6 +70,15 @@ export default function App() {
     const t = setTimeout(() => setIdx(i => Math.min(i + 1, sim.cycles.length - 1)), speed)
     return () => clearTimeout(t)
   }, [playing, idx, speed, sim])
+
+  // run the verified demonstration program automatically on first launch, so
+  // every tab shows real simulation data immediately (never fabricated)
+  useEffect(() => {
+    if (!autoStarted && !sim && !busy && backend === 'up' && programs.length) {
+      setAutoStarted(true)
+      doLoadNamed('demo1_multiply_leds')
+    }
+  }, [autoStarted, sim, busy, backend, programs])
 
   const doLoadNamed = async (name: string) => {
     if (busy) return                      // no duplicate simultaneous runs
@@ -87,6 +117,7 @@ export default function App() {
   }, [sim, idx])
 
   const needsSim = tab === 'arch' || tab === 'execution' || tab === 'components' || tab === 'perf'
+  void needsSim
 
   return (
     <>
@@ -100,7 +131,7 @@ export default function App() {
       <nav className="tabs">
         {NAV.map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''}
-            onClick={() => setTab(id)} disabled={needsSim && !sim}>
+            onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
@@ -113,25 +144,29 @@ export default function App() {
           , then <button onClick={checkHealth}>Retry</button>.
         </div>
       )}
+      {backend === 'checking' && <div className="okbox">Connecting to the simulation backend…</div>}
       {err && <div className="errbox">{err}</div>}
+      {busy && <div className="okbox">Running the RTL simulation… (real iverilog run)</div>}
 
       {tab === 'home' && (
-        <HomePage programs={programs} doLoadNamed={doLoadNamed} busy={busy || backend !== 'up'} verif={verif} go={setTab} />
+        <HomePage programs={programs} doLoadNamed={doLoadNamed} busy={busy} verif={verif} go={setTab} />
       )}
-      {tab === 'arch' && sim && (
-        <ArchitecturePage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
-      )}
+      {tab === 'arch' && (sim
+        ? <ArchitecturePage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
+        : <EmptyState go={setTab} />)}
       {tab === 'assembly' && (
         <AssemblyPage doLoadSource={doLoadSource} loaded={loaded} sim={sim} busy={busy} go={setTab} />
       )}
-      {tab === 'execution' && sim && loaded && (
-        <ExecutionPage sim={sim} loaded={loaded} idx={idx} setIdx={setIdx}
-          playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} />
-      )}
-      {tab === 'components' && sim && (
-        <ComponentsPage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
-      )}
-      {tab === 'perf' && sim && <PerformancePage sim={sim} />}
+      {tab === 'execution' && (sim && loaded
+        ? <ExecutionPage sim={sim} loaded={loaded} idx={idx} setIdx={setIdx}
+            playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} />
+        : <EmptyState go={setTab} />)}
+      {tab === 'components' && (sim
+        ? <ComponentsPage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
+        : <EmptyState go={setTab} />)}
+      {tab === 'perf' && (sim
+        ? <PerformancePage sim={sim} />
+        : <EmptyState go={setTab} />)}
       {tab === 'verify' && <VerifyPage />}
       {tab === 'filter' && <FilterPage />}
       {tab === 'info' && <ProjectInfoPage />}
