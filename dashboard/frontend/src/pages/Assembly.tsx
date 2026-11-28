@@ -42,6 +42,7 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
 }) {
   const [source, setSource] = useState(`LDI R1, 10\nLDI R2, 20\nADD R3, R1, R2\nOUT 0x02, R3\nHLT\n`)
   const [diag, setDiag] = useState<AssembleResult | null>(null)
+  const [diagSource, setDiagSource] = useState<string | null>(null)
   const [err, setErr] = useState('')
   const [running, setRunning] = useState(false)
   const [pane, setPane] = useState<'machine' | 'errors' | 'results'>('machine')
@@ -51,7 +52,12 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
   const preRef = useRef<HTMLPreElement>(null)
   const gutRef = useRef<HTMLDivElement>(null)
 
+  // Run is only possible after THIS exact source assembled cleanly
+  const runReady = !!diag && diag.ok && diagSource === source
+
   useEffect(() => { api.programs().then(ps => { setExamples(ps); if (ps.length) setExample(ps[0].name) }) }, [])
+  // assemble the default example on arrival so the page is demo-ready immediately
+  useEffect(() => { doAssemble() }, [])
 
   const syncScroll = () => {
     const ta = taRef.current
@@ -64,28 +70,42 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
     try {
       const d = await api.assemble(source)
       setDiag(d)
+      setDiagSource(source)
       setPane(d.ok ? 'machine' : 'errors')
     } catch (e: any) { setErr(String(e.message ?? e)) }
   }
   const doRun = async () => {
+    if (!runReady) return                    // enforce Assemble → Run → Results
     setErr(''); setRunning(true)
     try {
       await doLoadSource(source)
       setDiag(await api.assemble(source))
+      setDiagSource(source)
       setPane('results')
     } catch (e: any) { setErr(String(e.message ?? e)) }
     finally { setRunning(false) }
   }
   const doReset = async () => {
-    setDiag(null); setErr('')
+    setDiag(null); setDiagSource(null); setErr('')
     if (example) {
-      try { const d = await fetch(`/api/program-source/${example}`).then(r => r.json()); setSource(d.source) }
+      try {
+        const d = await fetch(`/api/program-source/${example}`).then(r => r.json())
+        setSource(d.source)
+        const diag = await api.assemble(d.source)   // known-good examples assemble reliably
+        setDiag(diag); setDiagSource(d.source)
+      }
       catch { setSource('') }
     } else setSource('')
   }
   const loadExample = async (name: string) => {
-    setErr(''); setDiag(null)
-    try { const d = await fetch(`/api/program-source/${name}`).then(r => r.json()); setSource(d.source) }
+    setErr(''); setDiag(null); setDiagSource(null)
+    try {
+      const d = await fetch(`/api/program-source/${name}`).then(r => r.json())
+      setSource(d.source)
+      const diag = await api.assemble(d.source)     // known-good examples assemble reliably
+      setDiag(diag); setDiagSource(d.source)
+      setPane(diag.ok ? 'machine' : 'errors')
+    }
     catch (e: any) { setErr(String(e.message ?? e)) }
   }
 
@@ -112,9 +132,12 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
           <button onClick={doReset}>Reset</button>
           <span style={{ flex: 1 }} />
           <button onClick={doAssemble}>Assemble</button>
-          <button className="primary" disabled={running || busy} onClick={doRun}>
+          <button className="primary" disabled={running || busy || !runReady}
+            title={runReady ? 'Run this program on the real RTL' : 'Assemble successfully first'}
+            onClick={doRun}>
             {running || busy ? 'running…' : 'Run'}
           </button>
+          {!runReady && <span className="dim" style={{ fontSize: 12 }}>Run enables after a successful Assemble</span>}
         </div>
 
         <div className="editor">
