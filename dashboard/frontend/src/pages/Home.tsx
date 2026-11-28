@@ -1,101 +1,102 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { TEAM, type VerifResult } from '../api'
 
-// Project home — identity, summary, quick access, team, real verification status.
+// Overview — the project front page. Deliberately minimal: identity, one-line
+// introduction, a concise specification summary, two actions, a small live
+// verification summary and a link to the digital filter. All debugging
+// detail lives in its own section.
 export function HomePage({ programs, doLoadNamed, busy, verif, go }: {
   programs: { name: string; tag: string }[]
   doLoadNamed: (name: string) => void
   busy: boolean
-  verif: { unit: { result: string }[]; conformance: { result: string }[]; student?: { status: string }[] } | null
+  verif: VerifResult | null
   go: (tab: string) => void
 }) {
-  const [sel, setSel] = React.useState('demo5_simple_add')
-  React.useEffect(() => {
-    if (programs.length && !programs.some(p => p.name === sel)) setSel(programs[0].name)
-  }, [programs, sel])
   const unitP = verif ? verif.unit.filter(u => u.result === 'PASS').length : null
+  const unitN = verif?.unit.length ?? null
   const confP = verif ? verif.conformance.filter(u => u.result === 'PASS').length : null
+  const confN = verif?.conformance.length ?? null
   const stuP = verif?.student ? verif.student.filter(s => s.status === 'PASS').length : null
   const stuN = verif?.student?.length ?? null
+  const allGood = verif && unitP === unitN && confP === confN && stuP === stuN
 
   return (
     <>
       <div className="panel">
-        <h3>What this is</h3>
-        <p style={{ marginTop: 0 }}>
-          An 8-bit Harvard microprocessor built to a frozen specification — eight registers,
-          sixteen opcodes, 512×16 instruction memory, 256×8 data memory, 256 I/O ports and
-          Z/N/C/V flags — implemented in Verilog and verified by trace comparison against the
-          golden reference simulator. This dashboard drives the <b>actual RTL simulation</b>:
-          every number shown anywhere comes from the real assembler, the golden model, or
-          iverilog runs of the design in this repository.
+        <p style={{ margin: '0 0 18px', fontSize: 15 }}>
+          An 8-bit Harvard microprocessor with eight registers, sixteen defined opcodes,
+          separate program and data memories and four condition flags — implemented in
+          Verilog HDL and verified instruction-for-instruction against the golden reference
+          simulator.
         </p>
-        <div className="kpis">
-          <div className="card"><div className="k">Data width</div><div className="v">8-bit</div></div>
-          <div className="card"><div className="k">Registers</div><div className="v">R0–R7</div></div>
-          <div className="card"><div className="k">Opcodes</div><div className="v">16</div></div>
-          <div className="card"><div className="k">Program memory</div><div className="v">512×16</div></div>
-          <div className="card"><div className="k">Data memory</div><div className="v">256×8</div></div>
-          <div className="card"><div className="k">I/O ports</div><div className="v">256</div></div>
-          <div className="card"><div className="k">Flags</div><div className="v">Z N C V</div></div>
-          <div className="card"><div className="k">Microarchitecture</div><div className="v small">single-cycle + I/O wait</div></div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
+          <button className="primary" disabled={busy}
+            onClick={() => go('assembly')} style={{ padding: '8px 18px' }}>
+            Open Assembly Editor
+          </button>
+          <button disabled={busy || !programs.length}
+            onClick={() => go('arch')} style={{ padding: '8px 18px' }}>
+            Explore Architecture
+          </button>
         </div>
+
+        <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
+          {[
+            ['Data width', '8-bit'], ['Registers', 'R0–R7'], ['Opcodes', '16'],
+            ['Program memory', '512×16'], ['Data memory', '256×8'],
+            ['I/O ports', '256'], ['Flags', 'Z N C V'], ['Core', 'single-cycle'],
+          ].map(([k, v]) => (
+            <div key={k} className="card"><div className="k">{k}</div><div className="v small">{v}</div></div>
+          ))}
+        </div>
+        <p className="note">Frozen instruction set and memory map per the project specification;
+        the microarchitecture choice and its justification are in the design report.</p>
       </div>
 
       <div className="row">
         <div className="panel col">
-          <h3>Quick access — run a program</h3>
-          <div className="controls">
-            <select value={sel} onChange={e => setSel(e.target.value)}>
-              {programs.map(p => <option key={p.name}>{p.name}</option>)}
-            </select>
-            <button className="primary" disabled={busy} onClick={() => { doLoadNamed(sel); go('execution') }}>
-              {busy ? 'loading…' : 'Load & Run on RTL'}
-            </button>
-          </div>
-          <p className="note">Pick an example, or go to <b>Assembly Programs</b> to write your
-          own — the editor assembles with the instructor's tools, shows machine code and
-          line-numbered errors, and runs your program on the real RTL.</p>
-        </div>
-        <div className="panel col">
-          <h3>Verification status (live results)</h3>
-          {verif ? (
-            <table><tbody>
-              <tr><td className="plain">Unit testbenches</td>
-                <td className={unitP === verif.unit.length ? 'good' : 'bad'}>{unitP} / {verif.unit.length} PASS</td></tr>
-              <tr><td className="plain">Conformance samples</td>
-                <td className={confP === verif.conformance.length ? 'good' : 'bad'}>{confP} / {verif.conformance.length} PASS</td></tr>
-              {stuN !== null && <tr><td className="plain">Student-authored tests</td>
-                <td className={stuP === stuN ? 'good' : 'bad'}>{stuP} / {stuN} PASS</td></tr>}
-              <tr><td className="plain">Verilator lint</td><td className="good">clean</td></tr>
-              <tr><td className="plain">T01–T40 (confidential suite)</td><td className="dim plain">not distributed — not claimed</td></tr>
-            </tbody></table>
+          <h3>Verification status</h3>
+          {verif && unitN !== null ? (
+            <>
+              <p className="mono" style={{ margin: '0 0 10px', fontSize: 13 }}>
+                {unitP}/{unitN} unit&nbsp;&nbsp;·&nbsp;&nbsp;{confP}/{confN} conformance
+                {stuN !== null && <>&nbsp;&nbsp;·&nbsp;&nbsp;{stuP}/{stuN} student</>}
+                &nbsp;&nbsp;·&nbsp;&nbsp;<span className="good">lint clean</span>
+              </p>
+              <span className={`pill ${allGood ? 'ok' : 'bad'}`}>
+                {allGood ? 'all available tests passing' : 'failures present — see Verification'}
+              </span>
+              <p className="note">Live results from this repository's own scripts. The
+              confidential T01–T40 suite has not been distributed and is not claimed.</p>
+            </>
           ) : <p className="dim">Loading live verification results…</p>}
-          <button style={{ marginTop: 8 }} onClick={() => go('verify')}>Full evidence →</button>
         </div>
-      </div>
 
-      <div className="row">
         <div className="panel col">
           <h3>Tunable digital filter</h3>
-          <p className="dim" style={{ marginTop: 0 }}>The team's additional feature: a software
-          DSP workbench inside this same application (scipy-based IIR design, four response
-          types, adjustable order/cutoff/fs, generated signals and CSV upload, frequency
-          response, FFT and measured attenuation). Logically separate from the graded
-          processor — no frozen interface is touched.</p>
-          <button onClick={() => go('filter')}>Open the filter studio →</button>
-        </div>
-        <div className="panel col">
-          <h3>Team — Circuit Crafters</h3>
-          <table><tbody>
-            <tr><td className="plain">Khan Muhammad</td></tr>
-            <tr><td className="plain">Ali Hyder Khan</td></tr>
-            <tr><td className="plain">Mohsin Ali Raza</td></tr>
-          </tbody></table>
-          <p className="note">Module ownership follows the spec's fetch / datapath /
-          memory-IO-control split; the individual A/B/C mapping is confirmed at the oral
-          defence (see Project Information).</p>
+          <p className="dim" style={{ margin: '0 0 12px' }}>
+            The team's additional feature — a software DSP workbench (scipy) in the same
+            application: four response types, adjustable order and cutoffs, generated signals
+            or CSV upload, frequency response, FFT and measured attenuation. Separate from
+            the graded processor.
+          </p>
+          <button onClick={() => go('filter')}>Open Digital Filter →</button>
         </div>
       </div>
+
+      <div className="panel">
+        <h3>Getting started</h3>
+        <p style={{ margin: 0, color: 'var(--dim)', fontSize: 13 }}>
+          Write a program in <b>Assembly</b> and press Assemble + Run to execute it on the
+          real RTL. Watch it run instruction-by-instruction in <b>Execution</b>, inspect the
+          datapath in <b>Architecture</b>, and review the evidence in <b>Verification</b>.
+          Everything you see is produced by this repository's own tools — assembler, golden
+          simulator and iverilog.
+        </p>
+      </div>
+
+      <p className="dim" style={{ fontSize: 12, margin: '0 2px' }}>Team: {TEAM}</p>
     </>
   )
 }

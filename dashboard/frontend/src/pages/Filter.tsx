@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { LineChart } from '../charts'
 
-// Tunable Digital Filter — software DSP feature inside the same application.
-// (Existing implementation preserved; UI relabelled for the redesign.)
+// Tunable Digital Filter — three clean areas: (1) signal + configuration,
+// (2) signal comparison, (3) frequency analysis. Coefficients and detailed
+// numeric tables live in expandable sections. The DSP engine is unchanged.
 export function FilterPage() {
   const [presetName, setPresetName] = useState('sine_mix')
   const [sig, setSig] = useState<{ x: number[]; fs: number; source: string } | null>(null)
@@ -49,93 +50,115 @@ export function FilterPage() {
   }
   const showN = Math.min(applied ? applied.y.length : 0, 1200)
   const xShow = sig ? sig.x.slice(0, showN) : []
+
   return (
     <>
+      {/* (1) signal input + filter configuration */}
       <div className="panel">
-        <h3>Tunable digital filter — software DSP feature (scipy), separate from the Verilog CPU</h3>
+        <h3>Signal &amp; filter configuration</h3>
         <div className="controls">
-          <label className="dim">signal:</label>
+          <label className="dim">signal</label>
           <select value={presetName} onChange={e => loadPreset(e.target.value)}>
             {['sine_mix', 'sine_noise', 'square', 'chirp', 'step'].map(n => <option key={n}>{n}</option>)}
           </select>
-          <button onClick={() => loadPreset(presetName)}>Load</button>
-          <label className="dim">fs:</label>
-          <input type="number" value={fs} style={{ width: 90 }} onChange={e => setFs(Number(e.target.value))} />
-          <button onClick={() => doUpload()} disabled={!csv}>Upload CSV</button>
-          {sig && <span className="dim">{sig.source}</span>}
+          <label className="dim">fs (Hz)</label>
+          <input type="number" value={fs} style={{ width: 80 }} onChange={e => setFs(Number(e.target.value))} />
+          <span className="dim" style={{ fontSize: 12.5 }}>{sig?.source}</span>
         </div>
-        <textarea placeholder="paste CSV (one numeric column) here to filter your own data"
-          value={csv} onChange={e => setCsv(e.target.value)} rows={2} style={{ width: '100%' }} />
+        <div className="controls">
+          <label className="dim">method</label>
+          <select value={method} onChange={e => setMethod(e.target.value)}>
+            {['butter', 'cheby1', 'cheby2', 'ellip', 'bessel'].map(m => <option key={m}>{m}</option>)}
+          </select>
+          <label className="dim">type</label>
+          <select value={ftype} onChange={e => setFtype(e.target.value)}>
+            {['lowpass', 'highpass', 'bandpass', 'bandstop'].map(f => <option key={f}>{f}</option>)}
+          </select>
+          <label className="dim">order</label>
+          <input type="number" min={1} max={10} value={order} style={{ width: 56 }} onChange={e => setOrder(Number(e.target.value))} />
+          <label className="dim">{isBand ? 'Wn1 / Wn2 (Hz)' : 'Wn (Hz)'}</label>
+          <input type="number" value={wn1} style={{ width: 76 }} onChange={e => setWn1(Number(e.target.value))} />
+          {isBand && <input type="number" value={wn2} style={{ width: 76 }} onChange={e => setWn2(Number(e.target.value))} />}
+          <label className="dim"><input type="checkbox" checked={filtfilt} onChange={e => setFiltfilt(e.target.checked)} /> zero-phase</label>
+          <span style={{ flex: 1 }} />
+          <button onClick={doDesign} disabled={!sig}>Design</button>
+          <button className="primary" onClick={doApply} disabled={!design || !sig}>Apply filter</button>
+        </div>
         {err && <div className="errbox">{err}</div>}
+        {design && (
+          <p className="mono dim" style={{ marginBottom: 0 }}>
+            stability: <span className={design.stable ? 'good' : 'bad'}>{design.stable ? 'stable' : 'UNSTABLE'}</span>
+            {' '}· {design.n_sections} SOS sections · max|pole| {design.poles_abs_max.toFixed(3)}
+          </p>
+        )}
+        <details className="fold">
+          <summary>Upload your own signal (CSV, one numeric column)</summary>
+          <textarea rows={3} value={csv} onChange={e => setCsv(e.target.value)}
+            placeholder="header line is optional; one numeric column" style={{ marginBottom: 8 }} />
+          <button onClick={() => doUpload()} disabled={!csv}>Upload CSV</button>
+        </details>
+        <details className="fold" open={!!design}>
+          <summary>Coefficients (second-order sections)</summary>
+          {design ? <div className="listing"><table>
+            <thead><tr><th>#</th><th>b0..b2</th><th>a0..a2</th></tr></thead>
+            <tbody>{design.sos.map((s, i) => (
+              <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
+                <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
+            ))}</tbody>
+          </table></div> : <p className="dim">Design a filter first.</p>}
+        </details>
       </div>
+
+      {/* (2) signal comparison */}
+      <div className="panel">
+        <h3>Original vs filtered signal</h3>
+        {applied ? <>
+          <LineChart series={[
+            { name: 'original', color: '#0b7285', points: xShow },
+            { name: 'filtered', color: '#e8590c', points: applied.y.slice(0, showN) },
+          ]} xLabel="sample" />
+          <div className="kpis" style={{ marginTop: 10 }}>
+            <div className="card"><div className="k">Processing time</div><div className="v small">{applied.processing_ms} ms</div></div>
+            <div className="card"><div className="k">RMS in → out</div><div className="v small">{applied.rms_in} → {applied.rms_out}</div></div>
+            <div className="card"><div className="k">Samples</div><div className="v small">{applied.n_samples}</div></div>
+            <div className="card"><div className="k">Method</div><div className="v small">{filtfilt ? 'sosfiltfilt (zero-phase)' : 'sosfilt (causal)'}</div></div>
+          </div>
+        </> : <p className="dim">Design and apply a filter to see the comparison here.</p>}
+      </div>
+
+      {/* (3) frequency response + analysis */}
       <div className="row">
         <div className="panel col">
-          <h3>Filter design</h3>
-          <div className="controls">
-            <select value={method} onChange={e => setMethod(e.target.value)}>
-              {['butter', 'cheby1', 'cheby2', 'ellip', 'bessel'].map(m => <option key={m}>{m}</option>)}
-            </select>
-            <select value={ftype} onChange={e => setFtype(e.target.value)}>
-              {['lowpass', 'highpass', 'bandpass', 'bandstop'].map(f => <option key={f}>{f}</option>)}
-            </select>
-            <label className="dim">order</label>
-            <input type="number" min={1} max={10} value={order} style={{ width: 60 }} onChange={e => setOrder(Number(e.target.value))} />
-            <label className="dim">{isBand ? 'Wn1' : 'Wn'} (Hz)</label>
-            <input type="number" value={wn1} style={{ width: 90 }} onChange={e => setWn1(Number(e.target.value))} />
-            {isBand && <><label className="dim">Wn2</label>
-              <input type="number" value={wn2} style={{ width: 90 }} onChange={e => setWn2(Number(e.target.value))} /></>}
-            <button className="primary" onClick={doDesign}>Design</button>
-            <label className="dim"><input type="checkbox" checked={filtfilt} onChange={e => setFiltfilt(e.target.checked)} /> zero-phase (filtfilt)</label>
-          </div>
-          {design && <>
-            <p className="mono dim">stability: <span className={design.stable ? 'good' : 'bad'}>{design.stable ? 'stable' : 'UNSTABLE'}</span>
-              {' '}· {design.n_sections} SOS sections · max|pole| = {design.poles_abs_max.toFixed(3)}</p>
-            <h3 className="dim">Coefficients (second-order sections)</h3>
-            <div className="listing"><table>
-              <thead><tr><th>#</th><th>b0..b2</th><th>a0..a2</th></tr></thead>
-              <tbody>{design.sos.map((s, i) => (
-                <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
-                  <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
-              ))}</tbody>
-            </table></div>
-            <button className="primary" onClick={doApply} style={{ marginTop: 10 }}>Apply filter →</button>
-          </>}
+          <h3>Frequency response |H| (dB)</h3>
+          {applied
+            ? <LineChart series={[{ name: '|H|', color: '#0ca678', points: applied.resp_db }]} xLabel="Hz" yLabel="dB" />
+            : <p className="dim">Apply a filter to see its frequency response.</p>}
         </div>
         <div className="panel col">
-          <h3>Measured results</h3>
-          {applied ? <>
-            <div className="kpis">
-              <div className="card"><div className="k">Processing time</div><div className="v small">{applied.processing_ms} ms</div></div>
-              <div className="card"><div className="k">RMS in → out</div><div className="v small">{applied.rms_in} → {applied.rms_out}</div></div>
-              <div className="card"><div className="k">Samples</div><div className="v small">{applied.n_samples}</div></div>
-              <div className="card"><div className="k">Method</div><div className="v small">{filtfilt ? 'sosfiltfilt (zero-phase)' : 'sosfilt (causal)'}</div></div>
-            </div>
-            <h3 className="dim">Component attenuation (from FFT peaks)</h3>
+          <h3>FFT before / after (dB)</h3>
+          {applied
+            ? <LineChart series={[
+                { name: 'input', color: '#0b7285', points: applied.fft_in_db.slice(0, 256) },
+                { name: 'output', color: '#e8590c', points: applied.fft_out_db.slice(0, 256) },
+              ]} xLabel="freq bin" yLabel="dB" />
+            : <p className="dim">Apply a filter to see the FFT comparison.</p>}
+        </div>
+      </div>
+      {applied && (
+        <div className="panel">
+          <details className="fold">
+            <summary>Measured component attenuation (from FFT peaks)</summary>
             <table>
               <thead><tr><th>freq (Hz)</th><th>in (dB)</th><th>out (dB)</th><th>attenuation</th></tr></thead>
               <tbody>{applied.components.map((c, i) => (
                 <tr key={i}><td>{c.freq_hz}</td><td>{c.in_db}</td><td>{c.out_db}</td>
                   <td className={c.attenuation_db > 0 ? 'good' : ''}>{c.attenuation_db} dB</td></tr>
               ))}</tbody></table>
-          </> : <p className="dim">Design a filter, then press “Apply filter”.</p>}
+            <p className="note">Peak-based metrics from a Hanning-windowed FFT; short records
+            show spectral-leakage rows — a documented metric limitation, not a filter defect.</p>
+          </details>
         </div>
-      </div>
-      {applied && <>
-        <div className="panel"><h3>Original vs filtered signal</h3>
-          <LineChart series={[
-            { name: 'original', color: '#0b7285', points: xShow },
-            { name: 'filtered', color: '#e8590c', points: applied.y.slice(0, showN) },
-          ]} xLabel="sample" /></div>
-        <div className="row">
-          <div className="panel col"><h3>Frequency response |H| (dB)</h3>
-            <LineChart series={[{ name: '|H|', color: '#0ca678', points: applied.resp_db }]} xLabel="Hz" yLabel="dB" /></div>
-          <div className="panel col"><h3>FFT before / after (dB)</h3>
-            <LineChart series={[
-              { name: 'input', color: '#0b7285', points: applied.fft_in_db.slice(0, 256) },
-              { name: 'output', color: '#e8590c', points: applied.fft_out_db.slice(0, 256) },
-            ]} xLabel="freq bin" yLabel="dB" /></div>
-        </div>
-      </>}
+      )}
     </>
   )
 }
