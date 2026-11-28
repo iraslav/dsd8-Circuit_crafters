@@ -100,6 +100,7 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  health: (): Promise<{ ok: boolean }> => fetch('/api/health').then(r => r.json()),
   programs: (): Promise<{ name: string; tag: string }[]> => fetch('/api/programs').then(r => r.json()),
   assemble: (source: string): Promise<AssembleResult> => post('/api/assemble', { source }),
   load: (name?: string, source?: string): Promise<LoadResult> => post('/api/load', { name, source }),

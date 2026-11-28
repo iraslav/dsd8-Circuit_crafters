@@ -31,8 +31,14 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [verif, setVerif] = useState<VerifResult | null>(null)
+  const [backend, setBackend] = useState<'checking' | 'up' | 'down'>('checking')
 
+  const checkHealth = () => {
+    setBackend('checking')
+    api.health().then(() => setBackend('up')).catch(() => setBackend('down'))
+  }
   useEffect(() => {
+    checkHealth()
     api.programs().then(setPrograms)
     api.verify().then(setVerif).catch(() => undefined)
   }, [])
@@ -45,23 +51,27 @@ export default function App() {
   }, [playing, idx, speed, sim])
 
   const doLoadNamed = async (name: string) => {
+    if (busy) return                      // no duplicate simultaneous runs
     setBusy(true); setErr(''); setPlaying(false)
     try {
       const l = await api.load(name)
       const s = await api.sim(0)
-      setLoaded(l); setSim(s); setIdx(0)
-    } catch (e: any) { setErr(String(e.message ?? e)) }
-    finally { setBusy(false) }
+      setLoaded(l); setSim(s); setIdx(0)   // stale UI state reset with the new run
+    } catch (e: any) {
+      setErr(String(e.message ?? e))       // last successful result stays on screen
+    } finally { setBusy(false) }
   }
 
   const doLoadSource = async (source: string) => {
+    if (busy) return
     setBusy(true); setErr(''); setPlaying(false)
     try {
       const l = await api.load(undefined, source)
       const s = await api.sim(0)
       setLoaded(l); setSim(s); setIdx(0)
-    } catch (e: any) { setErr(String(e.message ?? e)) }
-    finally { setBusy(false) }
+    } catch (e: any) {
+      setErr(String(e.message ?? e))
+    } finally { setBusy(false) }
   }
 
   const { flagsNow, regsAfter } = useMemo(() => {
@@ -96,10 +106,17 @@ export default function App() {
         ))}
       </nav>
 
+      {backend === 'down' && (
+        <div className="errbox">
+          <b>Dashboard backend is not reachable.</b> Start it with
+          <span className="mono"> cd dashboard/backend &amp;&amp; python -m uvicorn main:app --port 8010</span>
+          , then <button onClick={checkHealth}>Retry</button>.
+        </div>
+      )}
       {err && <div className="errbox">{err}</div>}
 
       {tab === 'home' && (
-        <HomePage programs={programs} doLoadNamed={doLoadNamed} busy={busy} verif={verif} go={setTab} />
+        <HomePage programs={programs} doLoadNamed={doLoadNamed} busy={busy || backend !== 'up'} verif={verif} go={setTab} />
       )}
       {tab === 'arch' && sim && (
         <ArchitecturePage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
