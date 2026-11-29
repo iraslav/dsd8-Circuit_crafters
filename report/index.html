@@ -31,6 +31,7 @@
   figure { margin:14px 0; text-align:center; }
   figcaption { color:var(--dim); font-size:12.5px; margin-top:6px; }
   svg { max-width:100%; height:auto; }
+  img.shot { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 10px rgba(11,60,73,.07); display:block; margin:0 auto; }
   code, pre { font-family:Consolas,monospace; font-size:13px; }
   pre { background:#0e1521; color:#dbe6f5; padding:12px 14px; border-radius:8px; overflow:auto; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
@@ -229,6 +230,18 @@
   <p>Processing time ≈ 2 ms for 1,000 samples (measured server-side, wall-clock — clearly
   distinct from the processor's simulated time); stability reported per design
   (max |pole| &lt; 1, SOS form chosen over b,a for numerical robustness at high orders).</p>
+  <figure>
+    <img class="shot" src="assets/filter_signal.svg" alt="Original vs filtered signal">
+    <figcaption>Figure 3 — Original (blue) vs filtered (orange) samples for the sine-mix preset
+    through the Butterworth low-pass (order 4, Wn = 40 Hz, fs = 1 kHz): the 120 Hz tone is removed
+    while the 5 Hz tone passes. Data: the actual generated and filtered samples.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/filter_response.svg" alt="Filter frequency response">
+    <figcaption>Figure 4 — Frequency response |H| computed from the designed SOS coefficients:
+    0 dB in the passband, −3 dB at the 40 Hz cutoff and ≈ −40 dB in the stopband — the textbook
+    Butterworth shape, measured from this project's own filter engine.</figcaption>
+  </figure>
   <p class="note">Decisions flagged for confirmation: default shaping parameters (rp/rs above)
   and whether FIR windowed-sinc designs should also be offered. No instructor requirements
   were invented beyond the eleven clarified points.</p>
@@ -281,23 +294,23 @@
   and flag values are measured values from that run, not illustrations.</p>
   <figure>
     <svg viewBox="0 0 226 162" role="img" aria-label="LDI timing"><style>.cl{stroke:#dbe4ec;stroke-width:1}.sg{stroke:#0b7285;stroke-width:2;fill:none}.sgw{stroke:#b54708;stroke-width:2;fill:none}.lb{font:11px Consolas;fill:#1c2733}.cy{font:10px Consolas;fill:#5b6b7d}.an{font:10px Consolas;fill:#0b7285}</style><line class="cl" x1="128" y1="14" x2="128" y2="116"/><text class="cy" x="134" y="10">cycle 1</text><line class="cl" x1="224" y1="14" x2="224" y2="116"/><text class="lb" x="6" y="39">pc_en</text><path class="sg" d="M128,28 L224,28"/><text class="lb" x="6" y="63">rf_we</text><path class="sg" d="M128,52 L224,52"/><text class="lb" x="6" y="87">retire</text><path class="sg" d="M128,76 L224,76"/><text class="an" x="132" y="132">LDI R1,0x55 (IR 1255): one cycle — wb_sel=imm8, R1 ← 0x55 at the edge</text><text class="an" x="132" y="146">flags unchanged (flags_we=0): loads never set flags (R3)</text></svg>
-    <figcaption>Figure 3 — LDI — measured cycle 1 of the simulation run: fetch, decode, register write-back and retire all complete inside one clock cycle; flags_we stays low.</figcaption>
+    <figcaption>Figure 5 — LDI — measured cycle 1 of the simulation run: fetch, decode, register write-back and retire all complete inside one clock cycle; flags_we stays low.</figcaption>
   </figure>
   <figure>
     <svg viewBox="0 0 226 162" role="img" aria-label="ADD timing"><style>.cl{stroke:#dbe4ec;stroke-width:1}.sg{stroke:#0b7285;stroke-width:2;fill:none}.sgw{stroke:#b54708;stroke-width:2;fill:none}.lb{font:11px Consolas;fill:#1c2733}.cy{font:10px Consolas;fill:#5b6b7d}.an{font:10px Consolas;fill:#0b7285}</style><line class="cl" x1="128" y1="14" x2="128" y2="116"/><text class="cy" x="134" y="10">cycle 2</text><line class="cl" x1="224" y1="14" x2="224" y2="116"/><text class="lb" x="6" y="39">rf_we</text><path class="sg" d="M128,28 L224,28"/><text class="lb" x="6" y="63">flags_we</text><path class="sg" d="M128,52 L224,52"/><text class="lb" x="6" y="87">retire</text><path class="sg" d="M128,76 L224,76"/><text class="an" x="132" y="132">ADD R2,R1,R1 (IR 4448): R2 ← 0xAA at the edge</text><text class="an" x="132" y="146">measured flags Z N C V = 0101 — signed overflow V=1 (0x55+0x55), exactly per §2.3.2</text></svg>
-    <figcaption>Figure 4 — ADD — measured cycle 2: ALU result written back and flags updated at the same edge; the overflow case 0x55+0x55=0xAA sets V=1 with no carry.</figcaption>
+    <figcaption>Figure 6 — ADD — measured cycle 2: ALU result written back and flags updated at the same edge; the overflow case 0x55+0x55=0xAA sets V=1 with no carry.</figcaption>
   </figure>
   <figure>
     <svg viewBox="0 0 322 162" role="img" aria-label="ST/LD timing"><style>.cl{stroke:#dbe4ec;stroke-width:1}.sg{stroke:#0b7285;stroke-width:2;fill:none}.sgw{stroke:#b54708;stroke-width:2;fill:none}.lb{font:11px Consolas;fill:#1c2733}.cy{font:10px Consolas;fill:#5b6b7d}.an{font:10px Consolas;fill:#0b7285}</style><line class="cl" x1="128" y1="14" x2="128" y2="116"/><text class="cy" x="134" y="10">cycle 4</text><line class="cl" x1="224" y1="14" x2="224" y2="116"/><text class="cy" x="230" y="10">cycle 5</text><line class="cl" x1="320" y1="14" x2="320" y2="116"/><text class="lb" x="6" y="39">mem_we</text><path class="sg" d="M128,28 L224,28 L224,42 L320,42"/><text class="lb" x="6" y="63">rf_we</text><path class="sg" d="M128,66 L224,66 L224,52 L320,52"/><text class="lb" x="6" y="87">retire</text><path class="sg" d="M128,76 L224,76 L320,76"/><text class="an" x="132" y="132">cycle 4: ST [R3],R2 — mem_we=1, DMEM[0x10] ← 0xAA (measured write), rf_we=0</text><text class="an" x="132" y="146">cycle 5: LD R4,[R3] — wb_sel=DMEM, R4 ← 0xAA; loads leave flags unchanged (still 0101)</text></svg>
-    <figcaption>Figure 5 — ST and LD — measured cycles 4–5: the store asserts mem_we with rf_we low (the §6.2 row that catches teams), the load returns the stored byte the very next cycle (combinational read).</figcaption>
+    <figcaption>Figure 7 — ST and LD — measured cycles 4–5: the store asserts mem_we with rf_we low (the §6.2 row that catches teams), the load returns the stored byte the very next cycle (combinational read).</figcaption>
   </figure>
   <figure>
     <svg viewBox="0 0 418 162" role="img" aria-label="branch timing"><style>.cl{stroke:#dbe4ec;stroke-width:1}.sg{stroke:#0b7285;stroke-width:2;fill:none}.sgw{stroke:#b54708;stroke-width:2;fill:none}.lb{font:11px Consolas;fill:#1c2733}.cy{font:10px Consolas;fill:#5b6b7d}.an{font:10px Consolas;fill:#0b7285}</style><line class="cl" x1="128" y1="14" x2="128" y2="116"/><text class="cy" x="134" y="10">cycle 6</text><line class="cl" x1="224" y1="14" x2="224" y2="116"/><text class="cy" x="230" y="10">cycle 7</text><line class="cl" x1="320" y1="14" x2="320" y2="116"/><text class="cy" x="326" y="10">cycle 8</text><line class="cl" x1="416" y1="14" x2="416" y2="116"/><text class="lb" x="6" y="39">pc_load</text><path class="sg" d="M128,28 L224,28 L320,28 L320,42 L416,42"/><text class="lb" x="6" y="63">rf_we</text><path class="sg" d="M128,66 L224,66 L320,66 L320,52 L416,52"/><text class="lb" x="6" y="87">retire</text><path class="sg" d="M128,76 L224,76 L320,76 L416,76"/><text class="an" x="132" y="132">cycle 6: CMP R4,R2 (equal) — measured flags Z N C V = 1010, rf_we=0 (CMP writes nothing)</text><text class="an" x="132" y="146">cycle 7: BEQ taken — pc_load=1, PC 0x006 → 0x008; the skipped LDI 0xEE never retires</text><text class="an" x="132" y="160">cycle 8: IN R6,0x00 executes after the jump; branches never modify flags (§3.3)</text></svg>
-    <figcaption>Figure 6 — Branch — measured cycles 6–8: CMP sets the flags without writing a register, the taken BEQ loads the PC (R17) and the skipped instruction produces no trace line at all.</figcaption>
+    <figcaption>Figure 8 — Branch — measured cycles 6–8: CMP sets the flags without writing a register, the taken BEQ loads the PC (R17) and the skipped instruction produces no trace line at all.</figcaption>
   </figure>
   <figure>
     <svg viewBox="0 0 898 210" role="img" aria-label="IO timing"><style>.cl{stroke:#dbe4ec;stroke-width:1}.sg{stroke:#0b7285;stroke-width:2;fill:none}.sgw{stroke:#b54708;stroke-width:2;fill:none}.lb{font:11px Consolas;fill:#1c2733}.cy{font:10px Consolas;fill:#5b6b7d}.an{font:10px Consolas;fill:#0b7285}</style><line class="cl" x1="128" y1="14" x2="128" y2="164"/><text class="cy" x="134" y="10">cycle 8</text><line class="cl" x1="224" y1="14" x2="224" y2="164"/><text class="cy" x="230" y="10">cycle 9</text><line class="cl" x1="320" y1="14" x2="320" y2="164"/><text class="cy" x="326" y="10">cycle 10</text><line class="cl" x1="416" y1="14" x2="416" y2="164"/><text class="cy" x="422" y="10">cycle 11</text><line class="cl" x1="512" y1="14" x2="512" y2="164"/><text class="cy" x="518" y="10">cycle 12</text><line class="cl" x1="608" y1="14" x2="608" y2="164"/><text class="cy" x="614" y="10">cycle 13</text><line class="cl" x1="704" y1="14" x2="704" y2="164"/><text class="cy" x="710" y="10">cycle 14</text><line class="cl" x1="800" y1="14" x2="800" y2="164"/><text class="cy" x="806" y="10">cycle 15</text><line class="cl" x1="896" y1="14" x2="896" y2="164"/><text class="lb" x="6" y="39">io_rd</text><path class="sg" d="M128,28 L224,28 L320,28 L416,28 L416,42 L512,42 L608,42 L704,42 L800,42 L896,42"/><text class="lb" x="6" y="63">io_wr</text><path class="sg" d="M128,66 L224,66 L320,66 L416,66 L416,52 L512,52 L608,52 L704,52 L800,52 L800,66 L896,66"/><text class="lb" x="6" y="87">io_ready</text><path class="sg" d="M128,76 L224,76 L224,90 L320,90 L320,76 L416,76 L416,90 L512,90 L608,90 L704,90 L704,76 L800,76 L896,76"/><text class="lb" x="6" y="111">stall</text><path class="sgw" d="M128,114 L224,114 L224,100 L320,100 L320,114 L416,114 L416,100 L512,100 L608,100 L704,100 L704,114 L800,114 L896,114"/><text class="lb" x="6" y="135">retire</text><path class="sg" d="M128,124 L224,124 L224,138 L320,138 L320,124 L416,124 L416,138 L512,138 L608,138 L704,138 L704,124 L800,124 L896,124"/><text class="an" x="132" y="180">cycle 8: IN R6,0x00 — board port, io_ready=1, commits in one cycle</text><text class="an" x="132" y="194">cycles 9–10: IN R7,0x40 — SLOW_ECHO holds io_ready low for 1 wait cycle; request + port stay stable (R19)</text><text class="an" x="132" y="208">cycles 11–14: OUT 0x40,R1 — 3 wait cycles measured (SLOW_ECHO delay varies 0–7); retire only when ready</text><text class="an" x="132" y="222">cycle 15: HLT retires; no architectural state changes during any wait (R19)</text></svg>
-    <figcaption>Figure 7 — IN/OUT — measured cycles 8–15: single-cycle I/O to an always-ready port versus SLOW_ECHO accesses that stretched by 1 and 3 stall cycles. The request is held stable while waiting; each instruction retires exactly once, when io_ready is high.</figcaption>
+    <figcaption>Figure 9 — IN/OUT — measured cycles 8–15: single-cycle I/O to an always-ready port versus SLOW_ECHO accesses that stretched by 1 and 3 stall cycles. The request is held stable while waiting; each instruction retires exactly once, when io_ready is high.</figcaption>
   </figure>
 
   <h3>8.3 · Verification coverage summary</h3>
@@ -321,6 +334,59 @@
   under the frozen harness. The team's own suites — eleven unit testbenches, the S01–S10 student
   programs, the 17-program demonstration library and 12,136 constrained-random ALU vectors —
   provide the primary verification evidence.</p>
+  <figure>
+    <img class="shot" src="assets/verification.svg" alt="Verification suite results">
+    <figcaption>Figure 10 — All verification suites, re-executed from the repository scripts —
+    every suite is a full pass, and the Verification page of the dashboard re-runs them live.</figcaption>
+  </figure>
+  <h3>8.4 · The DSD-8 Studio dashboard</h3>
+  <p>The dashboard is part of the deliverable: it assembles programs with the course assembler,
+  runs the real RTL under Icarus Verilog on every request, and presents the actual simulation —
+  cycle navigation with independent per-page state, a logic-analyzer waveform of the recorded
+  signals, a module explorer, measured performance and live verification. The screenshots below
+  were captured from a single real run of demonstration program D01.</p>
+  <figure>
+    <img class="shot" src="assets/dash_overview.png" alt="Demonstration Center">
+    <figcaption>Figure 11 — Overview: the searchable Demonstration Center (17 documented programs),
+    each with purpose, difficulty and expected result, and the live execution result checked
+    against that expectation.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_architecture.png" alt="Architecture page">
+    <figcaption>Figure 12 — Architecture, cycle 3 of D01 (ADD R3,R1,R2): the cycle toolbar (First /
+    Prev / Run–Pause / Next / Last, slider, playback speeds, FSM state) and the block diagram in
+    which only the genuinely active modules and buses are highlighted; the ALU box shows its real
+    captured operands a=0x0F, b=0x19 and result 0x28.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_execution.png" alt="Execution page">
+    <figcaption>Figure 13 — Execution: the selected-cycle inspector (PC, IR, ALU operands and
+    result, register write, flags, status), explicit step controls, and the digital waveform of
+    the real simulation signals — clicking any waveform column selects that cycle.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_performance.png" alt="Performance page">
+    <figcaption>Figure 14 — Performance: measured totals, CPI with its exact counting convention,
+    instruction mix and average cycles per instruction — all computed from the same simulation
+    run.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_verification.png" alt="Verification page">
+    <figcaption>Figure 15 — Verification: unit, conformance, student, lint and bug-log evidence
+    with a methodology summary; pressing “Re-run all suites” executes the real scripts again.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_components.png" alt="Components page">
+    <figcaption>Figure 16 — Components: the module explorer — one card per RTL module with its
+    key value in the selected cycle; clicking opens the inspector with live values, inputs,
+    outputs and communication partners.</figcaption>
+  </figure>
+  <figure>
+    <img class="shot" src="assets/dash_filter.png" alt="Digital Filter page">
+    <figcaption>Figure 17 — Digital Filter: eight generated signals, validated filter
+    configuration, one-click presets, and the original-vs-filtered, frequency-response and FFT
+    views — a software (SciPy) feature, clearly separate from the processor hardware.</figcaption>
+  </figure>
 </section>
 
 <section id="bugs">

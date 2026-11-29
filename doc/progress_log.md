@@ -341,3 +341,17 @@ usability features, the 17-program library in the module table, footer date.
 Bug-log link wording tidied. Verified in the browser: 18 sections, reveal
 animations fire on scroll, run-guide present, no commit hashes or internal
 pointers remain.
+
+## Report figures and screenshots (2026-11-30)
+
+The web report now carries 17 figures. New: real dashboard screenshots
+captured from a single live D01 run (Overview/Demonstration Center,
+Architecture with cycle-3 highlighting, Execution with waveform and
+cycle inspector, Performance, Verification, Components, Digital Filter —
+report/assets/dash_*.png) and three figures computed from the real DSP
+engine by the new scripts/generate_report_figures.py (original-vs-filtered
+samples, frequency response |H| from the designed SOS coefficients, and a
+verification-suite results chart). Timing figures renumbered sequentially
+(3–17). Verified in the browser: all images load, zero broken, captions
+match. Every figure comes from actual simulation or the live application —
+nothing illustrative.
