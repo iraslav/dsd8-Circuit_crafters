@@ -189,3 +189,34 @@ Regression after the change: 11/11 unit · 10/10 student · 2/2 conformance
 (frozen) · 2/2 (fixed harness) · 5/5 demos · 17/17 library · lint clean
 both tops. Generated runtime artifacts (backend/dashboard.log from the old
 log convention, tsconfig.tsbuildinfo) untracked and ignored.
+
+## UI/UX polish across all pages (2026-11-29)
+
+Demonstration-experience pass over the existing dashboard — no rewrites,
+all prior behaviour preserved. Navigation reordered to Overview → Assembly →
+Architecture → Execution → Components → Performance → Verification →
+Digital Filter → About Project (understand programs first, then watch them
+execute). Assembly: examples now load from the same verified library as the
+Demonstration Center (17 entries, grouped beginner/advanced) with a
+purpose/expected/concepts panel (concepts derived from the assembled
+listing, never from prose) and a Clear button. Execution: explicit Reset /
+Step cycle / Step instruction controls, IR card, and an interactive digital
+waveform (14 real lanes incl. clk, FSM state, rf_we/mem_we/flags_we,
+io_ready; legend explaining every signal; 16–96-cycle zoom; click any
+column to jump the whole app to that cycle). Components: nine module cards
+replacing the flat table, each opening an inspector that now documents
+inputs, outputs and communicates-with. Performance: memory-write and I/O
+KPIs, average-cycles-per-instruction chart and an execution-cycle breakdown
+(commits / I/O waits / post-HLT). Verification: methodology panel (how the
+RTL is diffed against the golden model), live lint gate added to
+/api/verify/run (iverilog -t null on both tops — real runs, PASS 2/2) and a
+Re-run button. Digital Filter: workflow strip, software-vs-hardware
+disclaimer, per-signal descriptions, tooltips + short reference for every
+option, four supported config presets (design+apply in one click),
+per-chart explanations and a configured/calculated/measured legend. About
+Project: objectives, specifications, module descriptions, full 16-opcode
+ISA table, verification methodology, how-to-run guide. Browser-verified on
+every changed page (nav order, D01 run, error display with line numbers,
+waveform click→sync, module inspector, presets). Regression: 11/11 unit ·
+10/10 student · 2/2 conformance (frozen) · 2/2 (fixed harness) · 5/5 demos
+· 17/17 library.

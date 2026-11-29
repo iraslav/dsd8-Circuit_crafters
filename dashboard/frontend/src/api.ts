@@ -74,9 +74,11 @@ export interface VerifResult {
   conformance: { name: string; result: string }[]
   alu_coverage: string[]
   bugs: { count: number; by_found_by: Record<string, number> } | null
+  lint?: { name: string; result: string; detail?: string }[]
   student?: StudentRow[]
   unit_error?: string
   conformance_error?: string
+  lint_error?: string
 }
 export interface FilterDesign {
   method: string; ftype: string; order: number; wn_hz: number[]; fs: number
