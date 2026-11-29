@@ -1,5 +1,5 @@
 // Lightweight dependency-free SVG charts for the dashboard.
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 
 export interface Series { name: string; color: string; points: number[] }
 
@@ -9,6 +9,8 @@ export function LineChart({ series, height = 220, yLabel, xLabel, markers }: {
 }) {
   const W = 760, H = height, L = 44, R = 12, T = 12, B = 26
   const n = Math.max(...series.map(s => s.points.length), 2)
+  const [hover, setHover] = useState<number | null>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   let lo = Infinity, hi = -Infinity
   for (const s of series) for (const v of s.points) { if (v < lo) lo = v; if (v > hi) hi = v }
   if (lo === hi) { lo -= 1; hi += 1 }
@@ -16,8 +18,16 @@ export function LineChart({ series, height = 220, yLabel, xLabel, markers }: {
   const X = (i: number) => L + (i / (n - 1)) * (W - L - R)
   const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
   const path = (pts: number[]) => pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')
+  const onMove = (e: React.MouseEvent) => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const sx = ((e.clientX - rect.left) / rect.width) * W
+    const i = Math.round(((sx - L) / (W - L - R)) * (n - 1))
+    setHover(i >= 0 && i < n ? i : null)
+  }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart">
+    <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="chart"
+      onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       {[0, 0.25, 0.5, 0.75, 1].map(f => (
         <g key={f}>
           <line x1={L} x2={W - R} y1={T + f * (H - T - B)} y2={T + f * (H - T - B)} className="grid" />
@@ -33,6 +43,15 @@ export function LineChart({ series, height = 220, yLabel, xLabel, markers }: {
         </g>
       ))}
       {series.map((s, i) => <path key={i} d={path(s.points)} fill="none" stroke={s.color} strokeWidth="1.5" />)}
+      {hover !== null && <>
+        <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#98a2b3" strokeDasharray="3 3" />
+        {series.map((s, i) => (
+          <text key={i} x={hover > n / 2 ? X(hover) - 6 : X(hover) + 6} y={T + 16 + i * 14}
+            className="tick" textAnchor={hover > n / 2 ? 'end' : 'start'} fill={s.color}>
+            {s.name} = {s.points[hover] !== undefined ? s.points[hover].toPrecision(4) : '—'}
+          </text>
+        ))}
+      </>}
       {xLabel && <text x={(L + W - R) / 2} y={H - 6} className="tick" textAnchor="middle">{xLabel}</text>}
       {yLabel && <text x={10} y={H / 2} className="tick" textAnchor="middle" transform={`rotate(-90 10 ${H / 2})`}>{yLabel}</text>}
       <g>{series.map((s, i) => (
