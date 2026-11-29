@@ -179,6 +179,22 @@ def verify_run():
         data["conformance_exit"] = r.returncode
     except Exception as e:
         data["conformance_error"] = str(e)
+    # lint gate: both required simulation tops must compile cleanly (real runs)
+    try:
+        import simdrv as _sd
+        iverilog = _sd._find_tool("iverilog")
+        rtl = sorted((REPO / "rtl").glob("*.v"))
+        lint = []
+        for tname, tb in (("conformance harness (tb_dsd8_fixed)", REPO / "sim" / "tb_dsd8_fixed.v"),
+                          ("dashboard harness (tb_dashboard)", REPO / "sim" / "tb_dashboard.v")):
+            r = subprocess.run([iverilog, "-g2005", "-t", "null"] + [str(s) for s in rtl] +
+                               [str(REPO / "sim" / "peripherals.v"), str(tb)],
+                               cwd=str(REPO), capture_output=True, text=True, timeout=120)
+            lint.append({"name": tname, "result": "PASS" if r.returncode == 0 else "FAIL",
+                         "detail": (r.stdout + r.stderr).strip()[-300:]})
+        data["lint"] = lint
+    except Exception as e:
+        data["lint_error"] = str(e)
     tb_alu = REPO / "build" / "unit" / "tb_alu.vvp"
     if tb_alu.exists():
         r = subprocess.run(["vvp", str(tb_alu)], capture_output=True, text=True, timeout=300)
