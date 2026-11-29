@@ -259,3 +259,18 @@ across page switches), Reset/Step cycle/Step instruction, column click →
 values panel, group collapse, flow animation, D04 run resetting every page
 (Cycle 1 of 39). Regression: 11/11 unit · 10/10 student · 2/2 conformance
 (frozen) · 2/2 (fixed) · 5/5 demos · 17/17 library.
+
+## Waveform simplification (2026-11-29)
+
+Demonstration feedback pass: the grouped logic-analyzer waveform was too
+dense. Reverted to the clean flat layout — one signal per row, name on the
+left, one column per cycle, subtle selected-cycle highlight, click-to-select
+and the zoom selector kept. Signal set trimmed to the 15 that matter
+(clk, FSM as run/wait/halt names, PC/IR/opcode as hex buses, retire, rf_we,
+dest, wdata, alu, mem_we, flags as ZNCV bits, io_rd, io_wr, halted); signals
+that are not applicable in a cycle are drawn as gaps, never fabricated.
+Explanations moved into native hover tooltips. The per-cycle values table
+was replaced by one "What is happening in this cycle?" panel: a sentence
+generated from the actual signals (e.g. "The ALU performs the ADD and
+produces the result 0x28.") plus the list of signals that changed. Cycle
+navigation stays per-page and independent; RTL/simulation untouched.
