@@ -13,6 +13,7 @@ it makes stepping stateless and exact.
 import hashlib
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -80,6 +81,24 @@ def assemble_diagnostics(source: str) -> dict:
     }
 
 
+def _find_tool(name: str) -> str:
+    """Locate an Icarus Verilog executable with a clear failure message.
+    Resolution order: PATH, then the standard Windows install directory."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for cand in (pathlib.Path("C:/iverilog/bin"), pathlib.Path.home() / "iverilog" / "bin"):
+        exe = cand / (name + ".exe")
+        if exe.exists():
+            return str(exe)
+    raise RuntimeError(
+        f"'{name}' was not found on this machine. Install Icarus Verilog "
+        f"(the Windows build installs to C:\\iverilog by default — "
+        f"sourceforge.net/projects/iverilog/files/), then click Retry in the "
+        f"dashboard. The backend does not need a restart if it installs to C:\\iverilog."
+    )
+
+
 def prepare(source: str) -> dict:
     """Assemble a program, cache a padded hex image, compile the RTL once."""
     dsd8asm, _ = get_tools()
@@ -93,8 +112,12 @@ def prepare(source: str) -> dict:
 
     exe = d / "sim.vvp"
     if not exe.exists():
+        try:
+            iverilog = _find_tool("iverilog")
+        except RuntimeError as e:
+            raise RuntimeError(str(e))
         srcs = sorted(RTL.glob("*.v")) + [SIM / "peripherals.v", SIM / "tb_dashboard.v"]
-        r = subprocess.run(["iverilog", "-g2005", "-o", str(exe)] + [str(s) for s in srcs],
+        r = subprocess.run([iverilog, "-g2005", "-o", str(exe)] + [str(s) for s in srcs],
                            capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise RuntimeError("iverilog failed: " + (r.stdout + r.stderr)[-2000:])
@@ -123,7 +146,8 @@ def run_rtl(d: pathlib.Path, cycles: int) -> dict:
     if log.exists():
         log.unlink()
     n = max(0, min(int(cycles), MAX_CYCLES))
-    subprocess.run(["vvp", str(d / "sim.vvp"), f"+cycles={n}"],
+    vvp = _find_tool("vvp")
+    subprocess.run([vvp, str(d / "sim.vvp"), f"+cycles={n}"],
                    cwd=str(d), capture_output=True, text=True, timeout=300)
     if not log.exists():
         raise RuntimeError("simulation produced no dashboard.log")
