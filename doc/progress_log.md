@@ -131,3 +131,27 @@ PDF. Requirements quoted in the repo itself:
 - iverilog 14.0 at `C:\iverilog`, Verilator 5.050 via the msys2 shim.
 - The folder is not a git checkout (no `.git`), so
   `scripts/install_hooks.sh` correctly refuses to install hooks.
+
+## Toolchain incident (2026-11-29) and restoration
+
+The Icarus Verilog installation (`C:\iverilog`, reported as "14.0 devel")
+disappeared from the machine overnight — no trace on any drive, no compiler
+left behind. Restoration, fully documented:
+
+1. Source tarball (verilog-12.0.tar.gz) downloaded from the official
+   SourceForge project via the direct file URL (viasf=1 bypasses the
+   interstitial).
+2. Build toolchain installed through the machine's existing MSYS2 pacman
+   (mingw-w64-ucrt64 GCC 16.2, make, bison, flex, gperf).
+3. Icarus 12.0 (stable) configured with prefix C:/Users/kmabr/iverilog,
+   built and installed into the USER directory — no admin rights needed.
+4. MinGW runtime DLLs (libgcc/libstdc++/libwinpthread/zlib) copied next to
+   the executables so the install is self-contained.
+5. Dashboard backend now resolves iverilog/vvp via PATH → C:/iverilog/bin →
+   user dir, and recompiles cached sim.vvp artifacts whenever the toolchain
+   version changes (a version-mismatched artifact would otherwise fail to
+   load).
+
+Post-restoration regression: 11/11 unit · 10/10 student · 2/2 conformance
+(frozen) · 2/2 (fixed harness) · 5/5 demos · lint clean both tops · dashboard
+auto-run live (51 retired / 52 cycles, CPI 1.02, LEDs 0x5B).
