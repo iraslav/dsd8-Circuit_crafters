@@ -6,6 +6,7 @@ from simdrv.py (real tools, real RTL); all filter data comes from dsp.py
     cd dashboard/backend && python -m uvicorn main:app --port 8010
 then open http://127.0.0.1:8010
 """
+import json
 import pathlib
 import re
 import subprocess
@@ -32,6 +33,7 @@ app.add_middleware(
 FRONTEND_DIST = BACKEND.parent / "frontend" / "dist"
 DEMO_DIR = REPO / "tests" / "demo"
 SAMPLE_DIR = REPO / "tests" / "conformance"
+LIB_DIR = REPO / "tests" / "library"
 
 session = {"prepared": None, "golden": None}
 
@@ -75,7 +77,7 @@ def health():
 @app.get("/api/programs")
 def programs():
     out = []
-    for base, tag in ((DEMO_DIR, "demo"), (SAMPLE_DIR, "conformance")):
+    for base, tag in ((LIB_DIR, "library"), (DEMO_DIR, "demo"), (SAMPLE_DIR, "conformance")):
         for p in sorted(base.glob("*.asm")):
             out.append({"name": p.stem, "tag": tag})
     return out
@@ -105,13 +107,35 @@ class AssembleBody(BaseModel):
     source: str
 
 
+@app.get("/api/library")
+def library():
+    """The demonstration catalog: 12 beginner programs + 5 advanced examples,
+    each with its full assembly source (assembled later by /api/load)."""
+    cat_file = LIB_DIR / "catalog.json"
+    if not cat_file.exists():
+        raise HTTPException(404, "catalog.json not found")
+    catalog = json.loads(cat_file.read_text(encoding="utf-8"))
+    out = {}
+    for group in ("beginner", "advanced"):
+        entries = []
+        for e in catalog[group]:
+            asm = LIB_DIR / e["file"]
+            if not asm.exists():
+                asm = DEMO_DIR / e["file"]
+            e2 = dict(e)
+            e2["source"] = asm.read_text(encoding="utf-8") if asm.exists() else ""
+            entries.append(e2)
+        out[group] = entries
+    return out
+
+
 @app.get("/api/program-source/{name}")
 def program_source(name: str):
     """The .asm SOURCE text of a built-in program, for the editor's example loader."""
-    for base in (DEMO_DIR, SAMPLE_DIR):
+    for base in (DEMO_DIR, SAMPLE_DIR, LIB_DIR):
         p = base / f"{name}.asm"
         if p.exists():
-            return {"source": p.read_text()}
+            return {"source": p.read_text(encoding="utf-8")}
     raise HTTPException(404, f"no program named {name!r}")
 
 

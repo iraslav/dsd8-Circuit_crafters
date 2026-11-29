@@ -52,7 +52,6 @@ export default function App() {
   const [err, setErr] = useState('')
   const [verif, setVerif] = useState<VerifResult | null>(null)
   const [backend, setBackend] = useState<'checking' | 'up' | 'down'>('checking')
-  const [autoStarted, setAutoStarted] = useState(false)
 
   const checkHealth = () => {
     setBackend('checking')
@@ -71,14 +70,10 @@ export default function App() {
     return () => clearTimeout(t)
   }, [playing, idx, speed, sim])
 
-  // run the verified demonstration program automatically on first launch, so
-  // every tab shows real simulation data immediately (never fabricated)
-  useEffect(() => {
-    if (!autoStarted && !sim && !busy && backend === 'up' && programs.length) {
-      setAutoStarted(true)
-      doLoadNamed('demo1_multiply_leds')
-    }
-  }, [autoStarted, sim, busy, backend, programs])
+  // NOTE: no background auto-run. Background loads raced with user actions
+  // (a busy-guarded click would be silently dropped and its result
+  // overwritten). The user starts every simulation from the Demonstration
+  // Center; sections without data show a friendly starting panel instead.
 
   const doLoadNamed = async (name: string) => {
     if (busy) return                      // no duplicate simultaneous runs
@@ -149,7 +144,8 @@ export default function App() {
       {busy && <div className="okbox">Running the RTL simulation… (real iverilog run)</div>}
 
       {tab === 'home' && (
-        <HomePage programs={programs} doLoadNamed={doLoadNamed} busy={busy} verif={verif} go={setTab} />
+        <HomePage doLoadSource={doLoadSource} busy={busy || backend !== 'up'}
+          verif={verif} sim={sim} loaded={loaded} go={setTab} />
       )}
       {tab === 'arch' && (sim
         ? <ArchitecturePage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
