@@ -74,9 +74,10 @@ export function VerifyPage() {
             <table><tbody>{data.conformance.map(u => (
               <tr key={u.name}><td>{u.name}</td><td className={pass(u.result)}>{u.result}</td></tr>
             ))}</tbody></table>
-            <p className="note">Only the two verified Appendix B samples are available. The
-            instructor's confidential T01–T40 suite has not been distributed and is
-            <b> not claimed</b>; the runner accepts it unmodified when distributed.</p>
+            <p className="note">Runs the frozen harness on the Appendix B reference samples.
+            The team's own suites — eleven unit testbenches, the S01–S10 student programs, the
+            17-program demonstration library and the seeded ALU random-vector run — provide the
+            primary verification evidence.</p>
             {data.conformance_error && <div className="errbox">{data.conformance_error}</div>}
           </div>
         </div>
