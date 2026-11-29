@@ -47,6 +47,7 @@ export default function App() {
   const [idx, setIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(250)
+  const [mode, setMode] = useState<'cycle' | 'instr'>('cycle')
   const [tab, setTab] = useState<string>('home')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -148,14 +149,17 @@ export default function App() {
           verif={verif} sim={sim} loaded={loaded} go={setTab} />
       )}
       {tab === 'arch' && (sim
-        ? <ArchitecturePage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
+        ? <ArchitecturePage sim={sim} idx={idx} setIdx={setIdx}
+            playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed}
+            mode={mode} setMode={setMode} flagsNow={flagsNow} regsAfter={regsAfter} />
         : <EmptyState go={setTab} />)}
       {tab === 'assembly' && (
         <AssemblyPage doLoadSource={doLoadSource} loaded={loaded} sim={sim} busy={busy} go={setTab} />
       )}
       {tab === 'execution' && (sim && loaded
         ? <ExecutionPage sim={sim} loaded={loaded} idx={idx} setIdx={setIdx}
-            playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed} />
+            playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed}
+            mode={mode} setMode={setMode} flagsNow={flagsNow} regsAfter={regsAfter} />
         : <EmptyState go={setTab} />)}
       {tab === 'components' && (sim
         ? <ComponentsPage sim={sim} idx={idx} flagsNow={flagsNow} regsAfter={regsAfter} />
