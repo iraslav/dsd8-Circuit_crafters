@@ -124,7 +124,7 @@ module tb_dashboard;
     always @(posedge clk) begin
         if (rst_n && !done) begin
             cyc = cyc + 1;
-            $fwrite(f, "C %0d %03x %04x %b %b %b %b %b %b %b %b %b %02x %02x %02x %b %b %b %02x %02x %02x %0d %02x %02x %02x %b %b %b %b\n",
+            $fwrite(f, "C %0d %03x %04x %b %b %b %b %b %b %b %b %b %02x %02x %02x %b %b %b %02x %02x %02x %0d %02x %02x %02x %b %b %b %b %02x %02x %02x %02x %b\n",
                     cyc, imem_addr, imem_data, retire, halted, stall,
                     u_cpu.u_cu.pc_en, u_cpu.u_cu.pc_load,
                     u_cpu.u_cu.rf_we, u_cpu.u_cu.mem_we,
@@ -134,7 +134,9 @@ module tb_dashboard;
                     fsm_code,
                     u_cpu.u_alu.a, u_cpu.u_alu.b, u_cpu.u_alu.result,
                     u_cpu.u_alu.flag_z, u_cpu.u_alu.flag_n,
-                    u_cpu.u_alu.flag_c, u_cpu.u_alu.flag_v);
+                    u_cpu.u_alu.flag_c, u_cpu.u_alu.flag_v,
+                    u_cpu.dmem_rdata, u_cpu.wb_data,
+                    u_cpu.rf_rd1, u_cpu.rf_rd2, u_cpu.rf_we_q);
             $fwrite(f, "G %02x %02x %02x %02x %02x %02x %02x %02x\n",
                     u_cpu.u_rf.regs[0], u_cpu.u_rf.regs[1],
                     u_cpu.u_rf.regs[2], u_cpu.u_rf.regs[3],

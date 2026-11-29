@@ -1,9 +1,16 @@
 import React from 'react'
 
-// Shared cycle-navigation toolbar (Architecture + Execution pages). Both pages
-// receive the same idx/mode/speed state from App, so they always show the same
-// selected cycle of the same simulation run.
+// Shared cycle-navigation toolbar. Each page (Architecture, Execution,
+// Components) embeds one with its OWN navigation state — the pages share the
+// same simulation trace but select cycles independently.
 export type NavMode = 'cycle' | 'instr'
+
+export type CycleNav = {
+  idx: number; setIdx: (i: number) => void
+  playing: boolean; setPlaying: (b: boolean) => void
+  speed: number; setSpeed: (n: number) => void
+  mode: NavMode; setMode: (m: NavMode) => void
+}
 
 export function CycleToolbar({ idx, total, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode, fsm, instr, pc, retireCycs }: {
   idx: number
@@ -56,7 +63,7 @@ export function CycleToolbar({ idx, total, setIdx, playing, setPlaying, speed, s
           onClick={next} disabled={idx >= total - 1}>⏩</button>
         <button title="Last recorded cycle" onClick={last} disabled={idx >= total - 1}>⏭</button>
         <span className="mono" style={{ fontSize: 13, marginLeft: 4 }}>
-          Cycle {idx + 1} / {total}
+          Cycle {idx + 1} of {total}
         </span>
         <span style={{ flex: 1 }} />
         <span className="dim" style={{ fontSize: 12 }}>playback</span>
