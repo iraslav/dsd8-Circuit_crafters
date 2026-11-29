@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { api, hex, type AssembleResult, type LoadResult, type SimResult } from '../api'
+import { api, hex, type AssembleResult, type LibraryCatalog, type LibraryEntry, type LoadResult, type SimResult } from '../api'
 import { highlightLine } from '../highlight'
 
 // Assembly — the custom-programming workbench: editor with line numbers and
-// syntax highlighting, assembler diagnostics with line numbers, machine code
-// and execution results in a tabbed secondary area.
+// syntax highlighting, assembler diagnostics with line numbers, example
+// programs from the same verified library as the Demonstration Center (with
+// purpose / expected result / concepts shown next to the editor), machine
+// code and execution results in a tabbed secondary area.
 export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
   doLoadSource: (source: string) => Promise<void>
   loaded: LoadResult | null
@@ -18,7 +20,8 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
   const [err, setErr] = useState('')
   const [running, setRunning] = useState(false)
   const [pane, setPane] = useState<'machine' | 'errors' | 'results'>('machine')
-  const [examples, setExamples] = useState<{ name: string; tag: string }[]>([])
+  const [lib, setLib] = useState<LibraryCatalog | null>(null)
+  const [entry, setEntry] = useState<LibraryEntry | null>(null)
   const [example, setExample] = useState('')
   const taRef = useRef<HTMLTextAreaElement>(null)
   const preRef = useRef<HTMLPreElement>(null)
@@ -27,9 +30,18 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
   // Run is only possible after THIS exact source assembled cleanly
   const runReady = !!diag && diag.ok && diagSource === source
 
-  useEffect(() => { api.programs().then(ps => { setExamples(ps); if (ps.length) setExample(ps[0].name) }) }, [])
-  // assemble the default example on arrival so the page is demo-ready immediately
-  useEffect(() => { doAssemble() }, [])
+  const stem = (f: string) => f.replace(/\.asm$/, '')
+  const findEntry = (name: string): LibraryEntry | null =>
+    lib ? [...lib.beginner, ...lib.advanced].find(en => stem(en.file) === name) ?? null : null
+
+  useEffect(() => {
+    api.library().then(cat => {
+      setLib(cat)
+      const first = cat.beginner[0]
+      if (first) { setEntry(first); setExample(stem(first.file)); loadExample(stem(first.file), first) }
+    }).catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const syncScroll = () => {
     const ta = taRef.current
@@ -59,21 +71,19 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
   }
   const doReset = async () => {
     setDiag(null); setDiagSource(null); setErr('')
-    if (example) {
-      try {
-        const d = await fetch(`/api/program-source/${example}`).then(r => r.json())
-        setSource(d.source)
-        const diag = await api.assemble(d.source)   // known-good examples assemble reliably
-        setDiag(diag); setDiagSource(d.source)
-      }
-      catch { setSource('') }
-    } else setSource('')
+    if (example) loadExample(example)
+    else setSource('')
   }
-  const loadExample = async (name: string) => {
+  const doClear = () => {
+    setSource(''); setDiag(null); setDiagSource(null); setErr(''); setPane('machine')
+  }
+  const loadExample = async (name: string, en?: LibraryEntry) => {
     setErr(''); setDiag(null); setDiagSource(null)
     try {
       const d = await fetch(`/api/program-source/${name}`).then(r => r.json())
       setSource(d.source)
+      setExample(name)
+      setEntry(en ?? findEntry(name))
       const diag = await api.assemble(d.source)     // known-good examples assemble reliably
       setDiag(diag); setDiagSource(d.source)
       setPane(diag.ok ? 'machine' : 'errors')
@@ -81,8 +91,14 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
     catch (e: any) { setErr(String(e.message ?? e)) }
   }
 
-  const lineCount = source.split('\n').length
-  const tabBtn = (id: typeof pane, label: string, show?: boolean) => (
+  const lineCount = Math.max(1, source.split('\n').length)
+  // instructions demonstrated: read from the assembled listing (what the
+  // machine actually executes), never from the prose
+  const concepts = diag && diag.ok
+    ? [...new Set(diag.listing.map(r => r.text.split(/[\s,]+/)[0]).filter(t => /^[A-Z]/.test(t)))]
+    : []
+  const usesInput = /\bIN\b/.test(source)
+  const tabBtn = (id: typeof pane, label: string) => (
     <button key={id} onClick={() => setPane(id)}
       style={{
         background: pane === id ? 'var(--panel)' : 'transparent', border: pane === id ? '1px solid var(--line)' : '1px solid transparent',
@@ -98,10 +114,16 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
       <div className="panel">
         <h3>Assembly editor</h3>
         <div className="controls">
-          <select value={example} onChange={e => { setExample(e.target.value); loadExample(e.target.value) }}>
-            {examples.map(p => <option key={p.name}>{p.name}</option>)}
+          <label className="dim">example program</label>
+          <select value={example} onChange={e => loadExample(e.target.value)} style={{ maxWidth: 260 }}>
+            <option value="">— none —</option>
+            {lib && <optgroup label="Beginner">{lib.beginner.map(en =>
+              <option key={en.id} value={stem(en.file)}>{en.id} · {en.title}</option>)}</optgroup>}
+            {lib && <optgroup label="Advanced">{lib.advanced.map(en =>
+              <option key={en.id} value={stem(en.file)}>{en.id} · {en.title}</option>)}</optgroup>}
           </select>
-          <button onClick={doReset}>Reset</button>
+          <button onClick={doReset} title="Reload the selected example">Reset</button>
+          <button onClick={doClear} title="Empty the editor">Clear</button>
           <span style={{ flex: 1 }} />
           <button onClick={doAssemble}>Assemble</button>
           <button className="primary" disabled={running || busy || !runReady}
@@ -128,7 +150,30 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
           </div>
         </div>
         {err && <div className="errbox">{err}</div>}
+        <p className="note" style={{ marginTop: 8 }}>Write your own program or load an example —
+        then <b>Assemble</b> (instructor's assembler, full diagnostics) and <b>Run</b> (real
+        iverilog simulation of the RTL, cross-checked against the golden reference model).</p>
       </div>
+
+      {entry && diagSource === source && (
+        <div className="panel">
+          <div className="controls">
+            <h3 style={{ margin: 0 }}>{entry.id} — {entry.title}</h3>
+            <span style={{ flex: 1 }} />
+            <span className="pill ok">{entry.difficulty}</span>
+            <span className="pill">{entry.category}</span>
+          </div>
+          <p className="dim" style={{ fontSize: 13, margin: '6px 0 8px' }}>{entry.explanation}</p>
+          <table><tbody>
+            <tr><td className="plain" style={{ width: 170 }}>Expected result</td>
+              <td>{entry.expected || (entry.expected_leds ? `LEDs = ${entry.expected_leds}` : '')}</td></tr>
+            <tr><td className="plain">Instructions demonstrated</td>
+              <td>{concepts.length ? concepts.join(' · ') : 'assemble to see the instruction mix'}</td></tr>
+            {usesInput && <tr><td className="plain">Required inputs</td>
+              <td>this program reads an IN port — the reference peripherals supply the value (switches on port 0x00 / SLOW_ECHO on 0x40, as coded)</td></tr>}
+          </tbody></table>
+        </div>
+      )}
 
       <div className="panel">
         <div className="controls" style={{ marginBottom: 12 }}>
@@ -143,7 +188,8 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
 
         {pane === 'machine' && (diag && diag.ok ? (
           <>
-            <div className="okbox">Assembled cleanly: {diag.n_words} instruction words.</div>
+            <div className="okbox">Assembled cleanly: {diag.n_words} instruction words → loaded into
+            the 512 × 16 instruction memory for the RTL run.</div>
             <div className="listing"><table>
               <thead><tr><th>Addr</th><th>Word</th><th>Assembly</th></tr></thead>
               <tbody>{diag.listing.map(r => (
@@ -155,9 +201,9 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
           </>
         ) : diag ? (
           <div className="errbox">
-            <b>{diag.errors.length} assembler error(s):</b>
+            <b>{diag.errors.length} assembler error(s) — fix these lines and assemble again:</b>
             <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-              {diag.errors.map((e, i) => <li key={i}>line {e.line}: {e.message}</li>)}
+              {diag.errors.map((e, i) => <li key={i}><b>line {e.line}</b>: {e.message}</li>)}
             </ul>
           </div>
         ) : <p className="dim">Press “Assemble” to generate machine code with the instructor's assembler.</p>)}
@@ -165,10 +211,10 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
         {pane === 'errors' && (diag && diag.errors.length > 0 ? (
           <div className="errbox">
             <ul style={{ margin: 0, paddingLeft: 20 }}>
-              {diag.errors.map((e, i) => <li key={i}>line {e.line}: {e.message}</li>)}
+              {diag.errors.map((e, i) => <li key={i}><b>line {e.line}</b>: {e.message}</li>)}
             </ul>
           </div>
-        ) : diag && diag.ok ? <div className="okbox">No errors.</div>
+        ) : diag && diag.ok ? <div className="okbox">No errors — the program assembles cleanly.</div>
           : <p className="dim">No diagnostics yet — assemble a program first.</p>)}
 
         {pane === 'results' && (sim && loaded && sim.final ? (
@@ -200,7 +246,7 @@ export function AssemblyPage({ doLoadSource, loaded, sim, busy, go }: {
               ))}</tbody></table>
             </>}
             <p className="note">Executed on the actual RTL (iverilog). Full cycle-by-cycle view
-            in <b>Execution</b>.</p>
+            in <b>Execution</b>; the block diagram live during the run is in <b>Architecture</b>.</p>
           </>
         ) : <p className="dim">Press “Run” to execute this program on the real RTL and compare
           it with the golden reference simulator.</p>)}

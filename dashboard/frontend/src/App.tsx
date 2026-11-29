@@ -10,8 +10,8 @@ import { ProjectInfoPage } from './pages/ProjectInfo'
 
 const NAV = [
   ['home', 'Overview'],
-  ['arch', 'Architecture'],
   ['assembly', 'Assembly'],
+  ['arch', 'Architecture'],
   ['execution', 'Execution'],
   ['components', 'Components'],
   ['perf', 'Performance'],

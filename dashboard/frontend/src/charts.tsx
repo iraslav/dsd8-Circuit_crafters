@@ -107,3 +107,69 @@ export function BarChart({ items, color = '#4fd1c5', unit = '' }: {
     </svg>
   )
 }
+
+// Interactive digital waveform: one column per recorded clock cycle, click a
+// column to select that cycle (the caller synchronises every page to it).
+export interface WFLane { name: string; desc: string; color: string; values: number[]; hex?: boolean }
+
+export function WaveformEx({ lanes, cycles, selected, onSelect, label }: {
+  lanes: WFLane[]
+  cycles: number[]            // absolute cycle number of each column
+  selected: number            // index into cycles[] of the selected column
+  onSelect: (rel: number) => void
+  label?: string
+}) {
+  const W = 760, rowH = 25, L = 96
+  const H = lanes.length * rowH + 34
+  const n = Math.max(...lanes.map(l => l.values.length), 1)
+  const step = (W - L - 12) / (n || 1)
+  const yOf = (v: number, y0: number, hi: number) =>
+    (v === 0 || v === 1) ? (v ? y0 : y0 + hi) : y0 + hi - ((v % 16) / 15) * hi
+  const tickEvery = Math.max(1, Math.ceil(n / 14))
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" style={{ userSelect: 'none' }}>
+      {label && <text x={L} y={10} className="tick2">{label}</text>}
+      {lanes.map((lane, li) => {
+        const y0 = 20 + li * rowH, hi = rowH - 12
+        const d: string[] = []
+        let prev: number | null = null
+        lane.values.forEach((v, i) => {
+          const x = L + i * step, y = yOf(v, y0, hi)
+          if (prev === null) d.push(`M${x},${y}`)
+          else {
+            const py = yOf(prev, y0, hi)
+            if (py !== y) d.push(`L${x},${py}`)
+            d.push(`L${x},${y}`)
+          }
+          prev = v
+        })
+        return (
+          <g key={li}>
+            <text x={4} y={y0 + hi - 2} className="tick">{lane.name}</text>
+            <line x1={L} x2={W - 12} y1={y0 + hi} y2={y0 + hi} className="grid" />
+            <path d={d.join(' ')} fill="none" stroke={lane.color} strokeWidth="1.4" />
+            {lane.values.map((v, i) => (i % tickEvery === 0 ? (
+              <text key={i} x={L + i * step} y={y0 - 2} className="tick2" textAnchor="middle">
+                {lane.hex && !(v === 0 || v === 1) ? v.toString(16).toUpperCase() : String(v)}
+              </text>
+            ) : null))}
+          </g>
+        )
+      })}
+      {/* selected-cycle highlight + clickable columns */}
+      {selected >= 0 && selected < n && (
+        <rect x={L + selected * step - step / 2} y={20} width={Math.max(step, 2)} height={lanes.length * rowH - 4}
+          fill="#0b7285" opacity="0.08" />
+      )}
+      {cycles.map((cyc, i) => (i % tickEvery === 0 ? (
+        <text key={`ax${i}`} x={L + i * step} y={H - 18} className="tick2" textAnchor="middle">{cyc}</text>
+      ) : null))}
+      <text x={4} y={H - 18} className="tick2">cycle</text>
+      {cycles.map((cyc, i) => (
+        <rect key={`hit${i}`} x={L + i * step - step / 2} y={20} width={Math.max(step, 2)} height={lanes.length * rowH - 4}
+          fill="transparent" style={{ cursor: 'pointer' }}
+          onClick={() => onSelect(i)} />
+      ))}
+    </svg>
+  )
+}
