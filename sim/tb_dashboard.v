@@ -109,6 +109,8 @@ module tb_dashboard;
     reg [7:0] uart_log [0:255];
 
     wire stall = (io_rd | io_wr) && !io_ready;   // CPU waiting on a peripheral
+    // FSM state code: 0=running, 1=waiting (io_ready low), 2=halted
+    wire [1:0] fsm_code = halted ? 2'd2 : stall ? 2'd1 : 2'd0;
 
     initial begin
         f = $fopen(LOG_FILE, "w");
@@ -122,13 +124,17 @@ module tb_dashboard;
     always @(posedge clk) begin
         if (rst_n && !done) begin
             cyc = cyc + 1;
-            $fwrite(f, "C %0d %03x %04x %b %b %b %b %b %b %b %b %b %02x %02x %02x %b %b %b %02x %02x %02x\n",
+            $fwrite(f, "C %0d %03x %04x %b %b %b %b %b %b %b %b %b %02x %02x %02x %b %b %b %02x %02x %02x %0d %02x %02x %02x %b %b %b %b\n",
                     cyc, imem_addr, imem_data, retire, halted, stall,
                     u_cpu.u_cu.pc_en, u_cpu.u_cu.pc_load,
                     u_cpu.u_cu.rf_we, u_cpu.u_cu.mem_we,
                     io_rd, io_wr, io_port, io_wdata, io_rdata, io_ready,
                     u_cpu.u_cu.flags_we, u_cpu.u_cu.wb_sel,
-                    leds, seg_value, seg_enable);
+                    leds, seg_value, seg_enable,
+                    fsm_code,
+                    u_cpu.u_alu.a, u_cpu.u_alu.b, u_cpu.u_alu.result,
+                    u_cpu.u_alu.flag_z, u_cpu.u_alu.flag_n,
+                    u_cpu.u_alu.flag_c, u_cpu.u_alu.flag_v);
             $fwrite(f, "G %02x %02x %02x %02x %02x %02x %02x %02x\n",
                     u_cpu.u_rf.regs[0], u_cpu.u_rf.regs[1],
                     u_cpu.u_rf.regs[2], u_cpu.u_rf.regs[3],

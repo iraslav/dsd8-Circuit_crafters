@@ -165,7 +165,7 @@ def parse_log(lines):
             continue
         t = p[0]
         if t == "C":
-            cycles.append({
+            rec = {
                 "cyc": int(p[1]), "pc": int(p[2], 16), "ir": int(p[3], 16),
                 "retire": p[4] == "1", "halted": p[5] == "1", "stall": p[6] == "1",
                 "pc_en": p[7] == "1", "pc_load": p[8] == "1",
@@ -175,7 +175,17 @@ def parse_log(lines):
                 "ready": p[16] == "1", "flags_we": p[17] == "1", "wb_sel": int(p[18], 2),
                 "leds": int(p[19], 16), "seg_value": int(p[20], 16),
                 "seg_enable": int(p[21], 16),
-            })
+                "fsm": {"0": "run", "1": "wait", "2": "halt"}.get(p[22], "run"),
+                "alu_a": int(p[23], 16), "alu_b": int(p[24], 16),
+                "alu_res": int(p[25], 16),
+                "alu_z": p[26] == "1", "alu_n": p[27] == "1",
+                "alu_c": p[28] == "1", "alu_v": p[29] == "1",
+            }
+            # ALU operands/result are only architecturally meaningful for the
+            # eight ALU opcodes (0x4..0xB); mark everything else idle
+            op = rec["ir"] >> 12
+            rec["alu_active"] = 0x4 <= op <= 0xB
+            cycles.append(rec)
         elif t == "G":
             cycles[-1]["regs"] = [int(x, 16) for x in p[1:9]]
         elif t == "R":

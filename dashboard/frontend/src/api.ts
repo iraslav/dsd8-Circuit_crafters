@@ -39,6 +39,10 @@ export interface CycleRec {
   flags_we: boolean; wb_sel: number
   leds: number; seg_value: number; seg_enable: number
   regs: number[]
+  fsm: 'run' | 'wait' | 'halt'
+  alu_active: boolean
+  alu_a: number; alu_b: number; alu_res: number
+  alu_z: boolean; alu_n: boolean; alu_c: boolean; alu_v: boolean
 }
 export interface RetireRec {
   cyc: number; pc: number; ir: number

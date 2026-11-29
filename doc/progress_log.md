@@ -165,3 +165,27 @@ number, title, explanation, difficulty and documented expected result.
 assembler + real RTL and checks the LEDs against the documented expectation.
 Background auto-run removed (it raced user actions). Verification runner:
 scripts/run_library_tests.py → 17/17 PASS (doc/library_test_results.md).
+
+## Cycle-by-Cycle Architecture Navigation (2026-11-29)
+
+Architecture page upgraded with a Cycle Explorer toolbar shared with the
+Execution page (one shared idx/mode/speed in App, so both pages always show
+the same cycle of the same run): First / Prev / Run-Pause / Next / Last, a
+timeline slider over every recorded cycle, playback speeds 0.5×/1×/2×/4×,
+a Cycle-vs-Instruction step mode, and an FSM pill (RUN / WAIT (io_ready=0)
+/ HALT). The block diagram highlights only modules/buses genuinely active
+in the displayed cycle, driven by simulation-only instrumentation added to
+sim/tb_dashboard.v: the C record now ends with the FSM code and the captured
+ALU operands, result and flag outputs (hierarchical refs; frozen interfaces
+untouched). The ALU box shows the real operands/result (e.g. ADD 0x28 from
+a=0x0F b=0x19); nothing is highlighted while halted and full historical
+inspection stays available after HLT; playback stops at the last cycle.
+Verified in the browser on D01 (toolbar, highlighting, slider, both step
+modes, speed, auto-stop, Architecture↔Execution sync both ways, historical
+inspection) and on a SLOW_ECHO stall program (WAIT pill + stalled control
+unit during io_ready=0). Fixed one render crash in the new diagram (arrow
+paths now drawn as SVG paths instead of hand-parsed coordinates).
+Regression after the change: 11/11 unit · 10/10 student · 2/2 conformance
+(frozen) · 2/2 (fixed harness) · 5/5 demos · 17/17 library · lint clean
+both tops. Generated runtime artifacts (backend/dashboard.log from the old
+log convention, tsconfig.tsbuildinfo) untracked and ignored.

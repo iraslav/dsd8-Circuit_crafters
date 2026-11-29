@@ -1,17 +1,21 @@
 import React, { useState } from 'react'
 import { decode, hex, type SimResult } from '../api'
 import { BarChart } from '../charts'
+import { CycleToolbar, type NavMode } from '../CycleToolbar'
 
-type Props = { sim: SimResult; idx: number; flagsNow: string; regsAfter: number[] }
+type Props = {
+  sim: SimResult; idx: number; flagsNow: string; regsAfter: number[]
+  setIdx?: (i: number) => void
+  playing?: boolean; setPlaying?: (b: boolean) => void
+  speed?: number; setSpeed?: (n: number) => void
+  mode?: NavMode; setMode?: (m: NavMode) => void
+}
 
 // per-component detail text for the clickable architecture diagram
 function moduleDetail(sim: SimResult, idx: number, flagsNow: string, regsAfter: number[], id: string): { name: string; desc: string; rows: [string, string][] } {
   const c = sim.cycles[idx]
   const d = decode(c.ir)
   const isAlu = d.op >= 4 && d.op <= 11
-  const a = isAlu ? c.regs[d.rs1] : 0
-  const b = isAlu ? c.regs[d.op <= 10 && d.op !== 11 ? d.rs2 : d.rd] : 0
-  const alu = aluEval(d.op, a, b)
   switch (id) {
     case 'pc': return { name: 'prog_counter', desc: 'Holds the 9-bit program counter: increments on every committed cycle, loads branch_addr on a taken branch, freezes when pc_en is low (HLT or an I/O wait).', rows: [
       ['pc', `0x${hex(c.pc, 3)}`], ['pc_en / pc_load', `${+c.pc_en} / ${+c.pc_load}`],
@@ -35,8 +39,8 @@ function moduleDetail(sim: SimResult, idx: number, flagsNow: string, regsAfter: 
       ['Z N C V', flagsNow.split('').join(' ')], ['flags_we', String(+c.flags_we)],
       ['updates on', 'ADD SUB AND OR XOR SHL SHR CMP only']] }
     case 'alu': return { name: 'alu', desc: 'Purely combinational, one shared 9-bit adder for ADD and SUB/CMP (a + ~b + 1), logical shifts with carry, C=1 meaning no borrow after subtraction.', rows: isAlu ? [
-      ['operation', d.mn], ['a / b', `0x${hex(a, 2)} / 0x${hex(b, 2)}`],
-      ['result', `0x${hex(alu.result, 2)}`], ['C / V', `${alu.c} / ${alu.v}`],
+      ['operation', d.mn], ['a / b', `0x${hex(c.alu_a, 2)} / 0x${hex(c.alu_b, 2)}`],
+      ['result', `0x${hex(c.alu_res, 2)}`], ['C / V', `${+c.alu_c} / ${+c.alu_v}`],
       ['adder', 'single shared 9-bit adder (R15)'] ] : [['state', 'idle (non-ALU instruction)']] }
     case 'dmem': return { name: 'data_memory', desc: '256×8 read/write memory with combinational read and synchronous write, zero-filled at time 0 so never-written locations read 0x00 (R16).', rows: [
       ['write this cycle', c.mem_we ? `[0x${hex(addrOf(sim, idx), 2)}] ← 0x${hex(wdataOf(sim, idx), 2)}` : 'none'],
@@ -50,22 +54,6 @@ function moduleDetail(sim: SimResult, idx: number, flagsNow: string, regsAfter: 
       ['supplied by', 'sim/peripherals.v — a fault here is never a CPU fault']] }
     default: return { name: 'select a component', desc: 'Click a block in the diagram to see what it does and what it is doing in this cycle.', rows: [] }
   }
-}
-function aluEval(op: number, a: number, b: number) {
-  const doSub = op === 5 || op === 11
-  const addend = doSub ? (~b & 0xFF) : b
-  const sum = a + addend + (doSub ? 1 : 0)
-  const res = sum & 0xFF
-  const c = (sum >> 8) & 1
-  const v = ((a & 0x80) === ((doSub ? ~b : b) & 0x80)) && ((res & 0x80) !== (a & 0x80)) ? 1 : 0
-  let result = res, carry = c
-  if (op === 9) { result = (a << 1) & 0xFF; carry = (a >> 7) & 1 }
-  if (op === 10) { result = (a >> 1) & 0x7F; carry = a & 1 }
-  if (op === 6) result = a & b
-  if (op === 7) result = a | b
-  if (op === 8) result = a ^ b
-  if (op < 4 || op > 11) { result = 0; carry = 0 }
-  return { result, c, v }
 }
 function wbNow(sim: SimResult, idx: number): number {
   const c = sim.cycles[idx]
@@ -83,11 +71,10 @@ function wdataOf(sim: SimResult, idx: number): number {
   return r?.mem_data ?? 0
 }
 
-// Architecture — the block diagram; clicking a component selects it and shows
-// its details below. A component carries the accent outline ONLY when it is
-// genuinely active in the displayed cycle (drives state or the bus); nothing
-// is highlighted while the processor is halted.
-export function ArchitecturePage({ sim, idx, flagsNow, regsAfter }: Props) {
+// Architecture — cycle-aware block diagram with a navigation toolbar. A
+// component or bus carries the accent outline ONLY when it is genuinely
+// active in the displayed cycle; nothing is highlighted while halted.
+export function ArchitecturePage({ sim, idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode, flagsNow, regsAfter }: Props) {
   const c = sim.cycles[idx]
   const d = decode(c.ir)
   const isAlu = d.op >= 4 && d.op <= 11
@@ -96,7 +83,7 @@ export function ArchitecturePage({ sim, idx, flagsNow, regsAfter }: Props) {
     pc: c.pc_en, imem: true, decoder: true,
     rf: c.rf_we, ctrl: true, flags: c.flags_we,
     alu: isAlu, dmem: c.mem_we, iobus: c.io_rd || c.io_wr,
-    periph: c.io_rd || c.io_wr,
+    periph: c.io_rd || c.io_wr, wb: c.rf_we,
   } : {}
   const [sel, setSel] = useState<string | null>(null)
   const detail = sel ? moduleDetail(sim, idx, flagsNow, regsAfter, sel) : null
@@ -116,53 +103,67 @@ export function ArchitecturePage({ sim, idx, flagsNow, regsAfter }: Props) {
       </g>
     )
   }
-  const arrow = (x1: number, y1: number, x2: number, y2: number, label?: string) => (
-    <g key={`${x1}${y1}${x2}${y2}`}>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#9db0c0" strokeWidth="1.1" markerEnd="url(#arw)" />
-      {label && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} fill="#98a2b3" fontSize="9" textAnchor="middle">{label}</text>}
+  const arrow = (id: string, dAttr: string, label: string, lx: number, ly: number, active?: boolean) => (
+    <g key={id}>
+      <path d={dAttr} fill="none"
+        stroke={active ? '#0b7285' : '#9db0c0'} strokeWidth={active ? 2 : 1.1}
+        markerEnd="url(#arw)" />
+      <text x={lx} y={ly} fill={active ? '#0b7285' : '#98a2b3'} fontSize="9" textAnchor="middle">{label}</text>
     </g>
   )
+  const retireCycs = sim.retires.map(r => r.cyc)
   return (
-    <div className="panel">
-      <h3>Processor architecture — cycle {c.cyc} · click a component to inspect it</h3>
-      <svg viewBox="0 0 900 340" className="chart">
-        <defs><marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-          <path d="M0,0 L7,3.5 L0,7" fill="none" stroke="#9db0c0" /></marker></defs>
-        {box('pc', 15, 25, 125, 52, 'PROGRAM COUNTER', `0x${hex(c.pc, 3)}`)}
-        {box('imem', 170, 25, 125, 52, 'IMEM 512×16', hex(c.ir, 4))}
-        {box('decoder', 325, 25, 160, 52, 'INSTR DECODER', d.text)}
-        {box('rf', 515, 25, 180, 52, 'REGISTER FILE', `R${d.rs1}=${hex(c.regs[d.rs1] ?? 0, 2)} R${d.rs2}=${hex(c.regs[d.rs2] ?? 0, 2)}`)}
-        {box('ctrl', 325, 115, 160, 52, 'CONTROL UNIT', c.stall ? 'stalled' : c.halted ? 'HALTED' : 'commit')}
-        {box('flags', 515, 115, 110, 52, 'FLAGS', `Z N C V = ${flagsNow.split('').join('')}`)}
-        {box('alu', 655, 115, 160, 52, 'ALU 8-bit', (d.op >= 4 && d.op <= 11)
-          ? `0x${hex(aluEval(d.op, c.regs[d.rs1] ?? 0, c.regs[d.rs2] ?? 0).result, 2)}` : 'idle')}
-        {box('dmem', 515, 205, 180, 52, 'DATA MEMORY 256×8', c.mem_we ? `WRITE [${hex(addrOf(sim, idx), 2)}]` : 'idle')}
-        {box('iobus', 325, 205, 160, 52, 'I/O BUS', `port ${hex(c.port, 2)} · ready ${+c.ready}`)}
-        {box('periph', 140, 205, 160, 52, 'PERIPHERALS', `leds ${hex(c.leds, 2)}`)}
-        {arrow(140, 51, 170, 51, 'pc')}
-        {arrow(295, 51, 325, 51, 'instr')}
-        {arrow(485, 51, 515, 51, 'rd,rs1,rs2')}
-        {arrow(405, 77, 405, 115, 'opcode, cond')}
-        {arrow(405, 167, 405, 205, 'io_rd/io_wr · ready')}
-        {arrow(485, 231, 515, 231, 'rdata')}
-        <text x={15} y={290} fill="#98a2b3" fontSize="10.5">
-          accent outline = genuinely active this cycle (drives state or the bus) · dashed = selected
-          for inspection · nothing is highlighted while the processor is halted
-        </text>
-      </svg>
-      {detail ? (
-        <div style={{ marginTop: 6 }}>
-          <h3>{detail.name}</h3>
-          <p className="dim" style={{ margin: '0 0 8px', fontSize: 13 }}>{detail.desc}</p>
-          <table><tbody>
-            {detail.rows.map(([k, v]) => <tr key={k}><td className="plain" style={{ width: 220 }}>{k}</td><td>{v}</td></tr>)}
-          </tbody></table>
+    <>
+      <div className="panel">
+        <h3>Cycle navigation</h3>
+        <CycleToolbar idx={idx} total={sim.cycles.length} setIdx={setIdx!}
+          playing={playing!} setPlaying={setPlaying!} speed={speed!} setSpeed={setSpeed!}
+          mode={mode!} setMode={setMode!}
+          fsm={c.fsm} instr={d.text} pc={c.pc} retireCycs={retireCycs} />
+      </div>
+      <div className="panel">
+        <h3>Processor architecture — cycle {c.cyc} · click a component to inspect it</h3>
+        <svg viewBox="0 0 900 340" className="chart">
+          <defs><marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+            <path d="M0,0 L7,3.5 L0,7" fill="none" stroke="#9db0c0" /></marker></defs>
+          {box('pc', 15, 25, 125, 52, 'PROGRAM COUNTER', `0x${hex(c.pc, 3)}`)}
+          {box('imem', 170, 25, 125, 52, 'IMEM 512×16', hex(c.ir, 4))}
+          {box('decoder', 325, 25, 160, 52, 'INSTR DECODER', d.text)}
+          {box('rf', 515, 25, 180, 52, 'REGISTER FILE', `R${d.rs1}=${hex(c.regs[d.rs1] ?? 0, 2)} R${d.rs2}=${hex(c.regs[d.rs2] ?? 0, 2)}`)}
+          {box('ctrl', 325, 115, 160, 52, 'CONTROL UNIT', c.stall ? 'stalled' : c.halted ? 'HALTED' : 'commit')}
+          {box('flags', 515, 115, 110, 52, 'FLAGS', `Z N C V = ${flagsNow.split('').join('')}`)}
+          {box('alu', 655, 115, 160, 52, 'ALU 8-bit', isAlu
+            ? `0x${hex(c.alu_res, 2)} (a=${hex(c.alu_a, 2)} b=${hex(c.alu_b, 2)})` : 'idle')}
+          {box('dmem', 515, 205, 180, 52, 'DATA MEMORY 256×8', c.mem_we ? `WRITE [${hex(addrOf(sim, idx), 2)}]` : 'idle')}
+          {box('iobus', 325, 205, 160, 52, 'I/O BUS', `port ${hex(c.port, 2)} · ready ${+c.ready}`)}
+          {box('periph', 140, 205, 160, 52, 'PERIPHERALS', `leds ${hex(c.leds, 2)}`)}
+          {arrow('a-pc', 'M140,51 L170,51', 'pc', 155, 44, running)}
+          {arrow('a-instr', 'M295,51 L325,51', 'instr', 310, 44, running)}
+          {arrow('a-fields', 'M485,51 L515,51', 'rd,rs1,rs2', 500, 44, running)}
+          {arrow('a-op', 'M405,77 L405,115', 'opcode, cond', 455, 96, running)}
+          {arrow('a-io', 'M405,167 L405,205', 'io_rd/io_wr · ready', 460, 186, c.io_rd || c.io_wr)}
+          {arrow('a-mem', 'M485,231 L515,231', 'mem write', 500, 224, c.mem_we)}
+          {arrow('a-alu', 'M655,141 L625,141', 'z,n,c,v', 640, 134, isAlu && c.flags_we)}
+          <text x={15} y={290} fill="#98a2b3" fontSize="10.5">
+            accent = genuinely active this cycle (drives state or the bus) · grey = idle ·
+            nothing is highlighted while the processor is halted
+          </text>
+        </svg>
+        {detail ? (
+          <div style={{ marginTop: 6 }}>
+            <h3>{detail.name}</h3>
+            <p className="dim" style={{ margin: '0 0 8px', fontSize: 13 }}>{detail.desc}</p>
+            <table><tbody>
+              {detail.rows.map(([k, v]) => <tr key={k}><td className="plain" style={{ width: 220 }}>{k}</td><td>{v}</td></tr>)}
+            </tbody></table>
         </div>
       ) : (
         <p className="note">The live values come from cycle {c.cyc} of the actual
-        simulation. Select a component above to see what it does and what it is doing right now.</p>
+        simulation — including the ALU inputs and result captured by the testbench
+        instrumentation. Select a component above to inspect it.</p>
       )}
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -172,7 +173,6 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
   const c = sim.cycles[idx]
   const d = decode(c.ir)
   const isAlu = d.op >= 4 && d.op <= 11
-  const alu = aluEval(d.op, c.regs[d.rs1] ?? 0, c.regs[d.rs2] ?? 0)
   return (
     <div className="panel">
       <h3>Components — cycle {c.cyc}</h3>
@@ -182,7 +182,7 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
         <tr><td className="plain">instr_decoder</td><td>op={d.op} rd={d.rd} rs1={d.rs1} rs2={d.rs2} imm8=0x{hex(d.imm8, 2)} io_dir={d.ioDir}</td></tr>
         <tr><td className="plain">control_unit</td><td>pc_en={+c.pc_en} pc_load={+c.pc_load} rf_we={+c.rf_we} mem_we={+c.mem_we} io_rd={+c.io_rd} io_wr={+c.io_wr} flags_we={+c.flags_we} wb_sel={c.wb_sel} halted={+c.halted} retire={+c.retire}</td></tr>
         <tr><td className="plain">register_file</td><td>[{regsAfter.map(r => hex(r, 2)).join(' ')}] (architectural, after this cycle)</td></tr>
-        <tr><td className="plain">alu</td><td>{isAlu ? `a=0x${hex(c.regs[d.rs1] ?? 0, 2)} b=0x${hex(c.regs[d.rs2] ?? 0, 2)} → 0x${hex(alu.result, 2)} Z=${resZero(alu.result)} N=${(alu.result >> 7) & 1} C=${alu.c} V=${alu.v}` : 'idle'}</td></tr>
+        <tr><td className="plain">alu</td><td>{isAlu ? `a=0x${hex(c.alu_a, 2)} b=0x${hex(c.alu_b, 2)} → 0x${hex(c.alu_res, 2)} Z=${+c.alu_z} N=${+c.alu_n} C=${+c.alu_c} V=${+c.alu_v} (captured)` : 'idle'}</td></tr>
         <tr><td className="plain">flags_reg</td><td>Z N C V = {flagsNow} · flags_we={+c.flags_we}</td></tr>
         <tr><td className="plain">data_memory</td><td>we={+c.mem_we}{c.mem_we ? ` [0x${hex(addrOf(sim, idx), 2)}] ← 0x${hex(wdataOf(sim, idx), 2)}` : ''}</td></tr>
         <tr><td className="plain">io_bus</td><td>port=0x{hex(c.port, 2)} io_rd={+c.io_rd} io_wr={+c.io_wr} io_ready={+c.ready} leds=0x{hex(c.leds, 2)}</td></tr>
@@ -193,7 +193,6 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
     </div>
   )
 }
-const resZero = (r: number) => (r === 0 ? 1 : 0)
 
 // Performance — a few measured numbers, one chart, one table.
 export function PerformancePage({ sim }: { sim: SimResult }) {

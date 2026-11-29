@@ -1,26 +1,24 @@
 import React from 'react'
-import { api, decode, hex, type LoadResult, type SimResult } from '../api'
+import { decode, hex, type LoadResult, type SimResult } from '../api'
 import { Waveform } from '../charts'
+import { CycleToolbar, type NavMode } from '../CycleToolbar'
 
 type Props = {
   sim: SimResult; loaded: LoadResult; idx: number; setIdx: (i: number) => void
-  playing: boolean; setPlaying: (b: boolean) => void; speed: number; setSpeed: (n: number) => void
+  playing: boolean; setPlaying: (b: boolean) => void
+  speed: number; setSpeed: (n: number) => void
+  mode: NavMode; setMode: (m: NavMode) => void
+  flagsNow: string; regsAfter: number[]
 }
 
-// Execution — headline state, the run/step controls, the waveform, and the
-// detailed signals/registers/memory in expandable panels.
-export function ExecutionPage({ sim, loaded, idx, setIdx, playing, setPlaying, speed, setSpeed }: Props) {
+// Execution — the full run: navigation toolbar, waveform, architectural
+// state, memory and golden-model cross-check. All data belongs to the same
+// simulation run as the Architecture page (shared idx in App).
+export function ExecutionPage({ sim, loaded, idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode, flagsNow, regsAfter }: Props) {
   const c = sim.cycles[idx]
   const d = decode(c.ir)
-
-  // architectural state replayed up to the current cycle
-  const cyc = c.cyc
-  let flags = '0000', regs = [0, 0, 0, 0, 0, 0, 0, 0]
-  for (const r of sim.retires) {
-    if (r.cyc > cyc) break
-    flags = r.flags
-    if (r.rf_we) regs = r.regs_after
-  }
+  const isAlu = d.op >= 4 && d.op <= 11
+  const retireCycs = sim.retires.map(r => r.cyc)
 
   const win = sim.cycles.slice(Math.max(0, idx - 47), idx + 1)
   const lanes = [
@@ -32,14 +30,17 @@ export function ExecutionPage({ sim, loaded, idx, setIdx, playing, setPlaying, s
     { name: 'io_wr', color: '#c2255c', values: win.map(x => (x.io_wr ? 1 : 0)) as number[] },
     { name: 'halted', color: '#d92d20', values: win.map(x => (x.halted ? 1 : 0)) as number[] },
   ]
-  const retiredSoFar = sim.retires.filter(r => r.cyc <= c.cyc).length
-  const state = c.halted ? 'HALTED' : c.stall ? 'stalled (io_ready=0)' : 'running'
+  const state = c.halted ? 'HALTED' : c.stall ? 'WAIT (io_ready=0)' : 'RUN'
 
   return (
     <>
       <div className="panel">
         <h3>Execution</h3>
-        <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        <CycleToolbar idx={idx} total={sim.cycles.length} setIdx={setIdx}
+          playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed}
+          mode={mode} setMode={setMode}
+          fsm={c.fsm} instr={d.text} pc={c.pc} retireCycs={retireCycs} />
+        <div className="kpis">
           <div className="card"><div className="k">Current instruction</div>
             <div className="v small">{d.text}</div></div>
           <div className="card"><div className="k">Program counter</div>
@@ -47,31 +48,15 @@ export function ExecutionPage({ sim, loaded, idx, setIdx, playing, setPlaying, s
           <div className="card"><div className="k">Clock cycle</div>
             <div className="v small">{c.cyc} / {sim.cycles.length}</div></div>
           <div className="card"><div className="k">Instructions retired</div>
-            <div className="v small">{retiredSoFar}</div></div>
+            <div className="v small">{sim.retires.filter(r => r.cyc <= c.cyc).length}</div></div>
           <div className="card"><div className="k">CPU state</div>
             <div className="v small" style={{ color: c.halted ? 'var(--bad)' : c.stall ? 'var(--warn)' : 'var(--good)' }}>{state}</div></div>
         </div>
 
-        <div className="controls" style={{ marginTop: 12 }}>
-          <button onClick={() => { setPlaying(false); setIdx(0) }}>⏮ Reset</button>
-          <button onClick={() => { setPlaying(false); setIdx(Math.max(0, idx - 1)) }}>‹ Step cycle</button>
-          <button className="primary" onClick={() => {
-            setPlaying(false)
-            const nx = sim.cycles.findIndex(x => x.cyc > c.cyc && x.retire)
-            setIdx(nx >= 0 ? nx : idx)
-          }}>« Step instruction</button>
-          <button onClick={() => setIdx(Math.min(sim.cycles.length - 1, idx + 1))}>Step cycle ›</button>
-          <button className="primary" onClick={() => setPlaying(!playing)}>{playing ? '⏸ Pause' : '▶ Run'}</button>
-          <select value={speed} onChange={e => setSpeed(Number(e.target.value))}>
-            <option value={600}>slow</option>
-            <option value={250}>normal</option>
-            <option value={60}>fast</option>
-          </select>
-        </div>
-
         <Waveform lanes={lanes} startLabel={`cycles ${win[0]?.cyc}–${c.cyc}`} />
         <p className="note">Digital waveform of the last {win.length} cycles from the actual
-        simulation: pc bus, retire pulses, I/O-wait stalls and bus activity.</p>
+        simulation: pc bus, retire pulses, I/O-wait stalls and bus activity. Historical cycles
+        remain fully inspectable after HLT.</p>
 
         <details className="fold">
           <summary>Control signals &amp; I/O bus (this cycle)</summary>
@@ -88,13 +73,14 @@ export function ExecutionPage({ sim, loaded, idx, setIdx, playing, setPlaying, s
         </details>
 
         <details className="fold">
-          <summary>Register file &amp; flags (after this cycle)</summary>
+          <summary>ALU, register file &amp; flags (this cycle)</summary>
           <table><tbody>
-            <tr>{regs.map((v, i) => <td key={i} style={{ border: 'none' }}><span className="dim">R{i}</span> 0x{hex(v, 2)}</td>)}</tr>
-            <tr><td colSpan={8} style={{ border: 'none' }}><span className="dim">flags Z N C V</span> {flags.split('').join(' ')}</td></tr>
+            <tr><td className="plain">alu (captured)</td>
+              <td>{isAlu ? `a=0x${hex(c.alu_a, 2)} b=0x${hex(c.alu_b, 2)} → result=0x${hex(c.alu_res, 2)} Z=${+c.alu_z} N=${+c.alu_n} C=${+c.alu_c} V=${+c.alu_v}` : 'idle (non-ALU instruction)'}</td></tr>
+            <tr><td className="plain">register file</td>
+              <td>[{regsAfter.map(r => hex(r, 2)).join(' ')}] (architectural, after this cycle)</td></tr>
+            <tr><td className="plain">flags_reg</td><td>Z N C V = {flagsNow} · flags_we={+c.flags_we}</td></tr>
           </tbody></table>
-          <p className="note">Replayed in program order from the retire stream — matching the
-          register file's R14 read-during-write semantics inside the cycle itself.</p>
         </details>
 
         <details className="fold">
