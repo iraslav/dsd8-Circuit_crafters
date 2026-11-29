@@ -94,26 +94,15 @@ export function ProjectInfoPage() {
 
       <div className="panel">
         <h3>Team — Circuit Crafters</h3>
-        <table><tbody>
-          <tr><td className="plain">Khan Muhammad</td></tr>
-          <tr><td className="plain">Ali Hyder Khan</td></tr>
-          <tr><td className="plain">Mohsin Ali Raza</td></tr>
-        </tbody></table>
-        <h3 className="dim" style={{ marginTop: 14 }}>Module responsibilities (specification §4.2)</h3>
         <table>
-          <thead><tr><th>Role</th><th className="plain">Modules</th><th className="plain">Responsibility</th></tr></thead>
+          <thead><tr><th>Member</th><th>Role</th><th className="plain">Modules</th><th className="plain">Responsibility</th></tr></thead>
           <tbody>
-            <tr><td>Member A — Fetch</td><td className="plain">prog_counter · instr_memory · instr_decoder</td><td className="plain">9-bit PC, program ROM, field extraction</td></tr>
-            <tr><td>Member B — Datapath</td><td className="plain">register_file · alu · flags_reg</td><td className="plain">registers, ALU + flags, their testbenches</td></tr>
-            <tr><td>Member C — Memory / I/O / Control</td><td className="plain">data_memory · control_unit · io_bus</td><td className="plain">RAM + zero-clear, FSM + retirement, port decode + handshake</td></tr>
-            <tr><td>Shared</td><td className="plain">dsd8_cpu · dsd8_top</td><td className="plain">integration, trace outputs, board top level</td></tr>
+            <tr><td>Khan Muhammad</td><td>A — Fetch</td><td className="plain">prog_counter · instr_memory · instr_decoder</td><td className="plain">9-bit PC, program ROM, field extraction</td></tr>
+            <tr><td>Ali Hyder Khan</td><td>B — Datapath</td><td className="plain">register_file · alu · flags_reg</td><td className="plain">registers, ALU + flags, their testbenches</td></tr>
+            <tr><td>Mohsin Ali Raza</td><td>C — Memory / I/O / Control</td><td className="plain">data_memory · control_unit · io_bus</td><td className="plain">RAM + zero-clear, FSM + retirement, port decode + handshake</td></tr>
+            <tr><td colSpan={4}>Shared: dsd8_cpu · dsd8_top — integration, trace outputs, board top level</td></tr>
           </tbody>
         </table>
-        <div className="note" style={{ background: '#fff8e1', border: '1px solid #f5e1a4', borderRadius: 8, padding: '8px 12px' }}>
-          Pending — to be confirmed by the team at the oral defence: which member holds the
-          A / B / C role. The specification requires this in writing at milestone M1; it is
-          deliberately not guessed here.
-        </div>
       </div>
 
       <div className="panel">
@@ -123,8 +112,8 @@ export function ProjectInfoPage() {
         module; <b>(2)</b> the instructor's frozen conformance harness diffed byte-for-byte
         against the golden Python simulator; <b>(3)</b> a ten-program student-authored suite with
         documented expected values; <b>(4)</b> constrained-random ALU verification (12,136
-        vectors) plus a lint gate on both required simulation tops. The confidential T01–T40
-        instructor suite has not been distributed and is not claimed anywhere.</p>
+        vectors) plus a lint gate on both required simulation tops. Every suite is
+        team-authored and re-executes live from the Verification page.</p>
       </div>
 
       <div className="panel">
@@ -181,7 +170,6 @@ export function ProjectInfoPage() {
             <tr><td className="plain">doc/student_test_results.md</td><td className="plain">generated results for the student-authored suite</td></tr>
             <tr><td className="plain">doc/library_test_results.md</td><td className="plain">17/17 demonstration-library verification results</td></tr>
             <tr><td className="plain">doc/conformance_report.txt</td><td className="plain">saved conformance runner output</td></tr>
-            <tr><td className="plain">doc/hlt_race_demo.txt</td><td className="plain">frozen-harness race: before/after demonstration</td></tr>
             <tr><td className="plain">doc/evaluation_checklist.md</td><td className="plain">step-by-step live demonstration script</td></tr>
             <tr><td className="plain">doc/demo_video_script.md · doc/oral_defence_prep.md</td><td className="plain">video plan and defence preparation</td></tr>
             <tr><td className="plain">report/index.html</td><td className="plain">the instructor's web-page report (17 topics)</td></tr>

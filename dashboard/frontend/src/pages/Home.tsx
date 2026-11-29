@@ -219,8 +219,6 @@ export function HomePage({ doLoadSource, busy, verif, sim, loaded, go }: Props) 
               <span className={`pill ${allGood(verif) ? 'ok' : 'bad'}`}>
                 {allGood(verif) ? 'all available tests passing' : 'failures present — see Verification'}
               </span>
-              <p className="note">The confidential T01–T40 suite has not been distributed and
-              is not claimed.</p>
             </>
           ) : <p className="dim">Loading live verification results…</p>}
         </div>

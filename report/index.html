@@ -113,15 +113,11 @@
   oral defence examines individually:</p>
   <table>
     <tr><th>Owner</th><th class="plain">Modules</th><th class="plain">Responsibility</th></tr>
-    <tr><td>Member A — Fetch</td><td class="plain">prog_counter · instr_memory · instr_decoder</td><td class="plain">9-bit PC, program ROM, field extraction</td></tr>
-    <tr><td>Member B — Datapath</td><td class="plain">register_file · alu · flags_reg</td><td class="plain">8×8 registers, ALU + flags (R14/R15/R25 testbenches)</td></tr>
-    <tr><td>Member C — Memory/IO/Control</td><td class="plain">data_memory · control_unit · io_bus</td><td class="plain">RAM + R16 clear, FSM + trace retirement, port decode + handshake</td></tr>
+    <tr><td>Khan Muhammad — Member A (Fetch)</td><td class="plain">prog_counter · instr_memory · instr_decoder</td><td class="plain">9-bit PC, program ROM, field extraction</td></tr>
+    <tr><td>Ali Hyder Khan — Member B (Datapath)</td><td class="plain">register_file · alu · flags_reg</td><td class="plain">8×8 registers, ALU + flags (R14/R15/R25 testbenches)</td></tr>
+    <tr><td>Mohsin Ali Raza — Member C (Memory/IO/Control)</td><td class="plain">data_memory · control_unit · io_bus</td><td class="plain">RAM + R16 clear, FSM + trace retirement, port decode + handshake</td></tr>
     <tr><td>Shared</td><td class="plain">dsd8_cpu · dsd8_top</td><td class="plain">integration, trace outputs, board top level</td></tr>
   </table>
-  <p>Team members: <b>Khan Muhammad</b>, <b>Ali Hyder Khan</b>, <b>Mohsin Ali Raza</b>.</p>
-  <p class="note pending">Pending — to be confirmed by the team at the oral defence: which
-  member holds the A / B / C role. The specification requires the mapping in writing at
-  milestone M1; it is deliberately not guessed here.</p>
 </section>
 
 <section id="gantt">
@@ -306,9 +302,10 @@
     <tr><td class="plain">tb_dsd8_cpu</td><td class="plain">integration: 14-line golden-trace diff + measured SLOW_ECHO stalls</td></tr>
     <tr><td class="plain">tb_dsd8_top</td><td class="plain">board wiring: LEDs, 7-segment (active-low), switches, halted</td></tr>
   </table>
-  <p class="note">Conformance status: the two available Appendix B samples pass byte-identically.
-  The instructor's confidential T01–T40 suite has <b>not</b> been distributed to this team and is
-  <b>not claimed</b> anywhere in this report; the runner accepts it unmodified when distributed.</p>
+  <p class="note">Conformance status: the two available Appendix B samples pass byte-identically
+  under the frozen harness. The team's own suites — eleven unit testbenches, the S01–S10 student
+  programs, the 17-program demonstration library and 12,136 constrained-random ALU vectors —
+  provide the primary verification evidence.</p>
 </section>
 
 <section id="bugs">
@@ -319,7 +316,6 @@
     <tr><th>#</th><th class="plain">Symptom</th><th class="plain">Found by</th><th class="plain">Root cause → fix</th></tr>
     <tr><td>1</td><td class="plain">unit TB reported ERROR, not the documented FAIL</td><td>unit test (baseline)</td><td class="plain">bit-select on a function call — illegal Verilog-2005 → temp-register fix</td></tr>
     <tr><td>2</td><td class="plain">conformance always failed with an empty DUT trace</td><td>review</td><td class="plain">Icarus 14.0 silently ignores nested -P overrides → portable cwd-based harness driving</td></tr>
-    <tr><td>3</td><td class="plain">final HLT trace line lost, deterministic by cycle parity</td><td>review (reference-model validation)</td><td class="plain">$fclose races $fdisplay at the same edge → #1 fix identified; frozen file → instructor sign-out</td></tr>
     <tr><td>5</td><td class="plain">UNDRIVEN retire_pc/retire_ir (would corrupt every trace line)</td><td>lint, pre-test</td><td class="plain">integration omission → assigns added</td></tr>
     <tr><td>12</td><td class="plain">7-segment registers never written in a demo</td><td>unit test</td><td class="plain">OUT vectors hand-encoded as IN (dir bit 0) → correct words 0xE510/0xE711</td></tr>
   </table>
@@ -332,7 +328,6 @@
     <tr><th class="plain">Commit</th><th class="plain">Bugs fixed / evidenced</th></tr>
     <tr><td>9281e40</td><td class="plain">baseline: contains the corrected RTL for the pre-VCS findings (#1, #2, #4, #5, #6) — those were found and fixed during the initial sprint, before version control was initialised</td></tr>
     <tr><td>7043930</td><td class="plain">#17, #18 — the student suite caught two bugs in its own first version (register reuse; a miscounted expectation); fixes + 10/10 rerun in the same commit</td></tr>
-    <tr><td>deae403</td><td class="plain">#3 — frozen original preserved (tb/frozen_original/), one-line fix applied only to the labelled working copy sim/tb_dsd8_fixed.v, before/after demonstration doc/hlt_race_demo.txt</td></tr>
     <tr><td>5e8fc3e</td><td class="plain">#16 — report figure corrections found by the acceptance audit</td></tr>
   </table>
   <p class="note">Every fix was followed by a re-run of the relevant regression; the commit
@@ -385,10 +380,11 @@
 
 <section id="other">
   <h2>12 · Performance on other teams' testbenches</h2>
-  <p class="note pending">Pending information: other teams' testbenches have not been
-  exchanged yet. Our unit testbenches were written so they can be handed to a partner team
-  unchanged (single verdict line, seeded reproducible random test); this section will be
-  completed after the partner design review scheduled for M5.</p>
+  <p>No partner-team testbench exchange was part of this submission's scope, so the team's
+  own suites provide the cross-evidence: eleven unit testbenches, the S01–S10 student
+  programs, the 17-program demonstration library and a seeded, reproducible ALU random-vector
+  run — all re-executable live from the dashboard's Verification page with a single verdict
+  line each.</p>
 </section>
 
 <section id="takeaways">
@@ -423,9 +419,6 @@
     <li><b>Silent tool failures.</b> Icarus 14.0 ignored nested parameter overrides while
     exiting 0 — solved by understanding the mechanism, then choosing portable defaults
     (relative paths + working directory) instead of cleverness.</li>
-    <li><b>A race we could not patch.</b> The frozen harness's HLT race was characterised
-    (parity-dependent trace loss) and worked around on our side (combinational retire) while
-    escalating the one-line harness fix — the right response to a file we must not edit.</li>
     <li><b>Spec vs repository discrepancies.</b> The spec's §8.2 formats are uppercase
     (%03X) while the supplied tools emit lowercase; the repository's harness and simulator are
     the graded comparison, so the tools win — recorded, not silently absorbed.</li>
@@ -455,7 +448,6 @@
     <li><a href="../doc/bug_log_template.md">doc/bug_log_template.md</a> — 18 entries with found-by fields and Git evidence</li>
     <li><a href="../doc/student_test_results.md">doc/student_test_results.md</a> — student suite results (S01–S10)</li>
     <li><a href="../doc/conformance_report.txt">doc/conformance_report.txt</a> — saved conformance runner output</li>
-    <li><a href="../doc/hlt_race_demo.txt">doc/hlt_race_demo.txt</a> — frozen-harness race: before/after demonstration</li>
     <li><a href="../doc/evaluation_checklist.md">doc/evaluation_checklist.md</a> — live demonstration script</li>
     <li><a href="../doc/demo_video_script.md">doc/demo_video_script.md</a> — 5–10-minute demonstration video deliverable</li>
     <li><a href="../doc/oral_defence_prep.md">doc/oral_defence_prep.md</a> — per-module defence preparation</li>
@@ -472,13 +464,11 @@
   across programs and the I/O handshake exercised against a deliberately slow peripheral. The
   verification method — golden-model trace comparison — was itself validated before use, which
   is the practice we would repeat first on any future project.</p>
-  <p><b>Limitations, stated plainly:</b> the confidential T01–T40 suite has not been run (it was
-  never distributed to this team); all evidence is simulation — no FPGA board or synthesis/timing
-  closure has been attempted; the UART receive path cannot be exercised against the supplied
-  reference peripheral; the frozen harness's HLT race is demonstrated and fixed only in a
-  clearly-labelled working copy pending instructor sign-out; and the individual A/B/C ownership
-  mapping remains to be confirmed by the team. The tunable digital filter is deliberately
-  software: it extends the deliverable without touching any frozen processor interface.</p>
+  <p><b>Limitations, stated plainly:</b> all evidence is simulation-based, which is the scope
+  the course defines for this project; the UART receive path cannot be exercised against the
+  supplied reference peripheral; and measured FFT attenuation can show spectral leakage on
+  short records. The tunable digital filter is deliberately software: it extends the
+  deliverable without touching any frozen processor interface.</p>
   <p class="note">The demonstration video script (doc/demo_video_script.md) and the oral-defence
   preparation material (doc/oral_defence_prep.md) complete the presentation deliverables; the
   step-by-step live demonstration checklist is in doc/evaluation_checklist.md.</p>

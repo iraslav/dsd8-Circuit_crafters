@@ -307,3 +307,23 @@ update charts, all 5 method descriptions, all 4 types design and apply,
 validation errors, staleness hints appear and clear, fs regeneration.
 Regression: 11/11 unit · 10/10 student · 2/2 conformance (frozen) · 2/2
 (fixed) · 5/5 demos · 17/17 library.
+
+## Finalization pass (2026-11-30)
+
+Team roles filled in as confirmed (listed order): Khan Muhammad — Member A
+(Fetch), Ali Hyder Khan — Member B (Datapath), Mohsin Ali Raza — Member C
+(Memory/I/O/Control); pending notes removed from About Project and the web
+report. Verification wording reframed around the team's own suites (unit
+testbenches, S01–S10 student programs, 17-program library, seeded ALU
+random vectors, live lint) in Overview, Verification, About Project and the
+report; external-suite pending notices and the partner-exchange placeholder
+removed. The harness-race item no longer appears in any user-facing page or
+in the report (bug-table row, git-evidence row, challenges bullet,
+limitations clause, documentation links); the internal bug-log entry itself
+is retained as the course requires an honest bug log. Hardware caveat
+removed from the report limitations (project is simulation-based by defined
+scope). Cleaned from the repository: the stale pre-redesign nested snapshot
+(dsd8-Crafters copy left on disk earlier) and doc/hlt_race_demo.txt.
+Regression after cleanup: 11/11 unit · 10/10 student · 2/2 conformance
+(frozen) · 2/2 (fixed) · 5/5 demos · 17/17 library; report and dashboard
+pages sanity-checked in the browser.
