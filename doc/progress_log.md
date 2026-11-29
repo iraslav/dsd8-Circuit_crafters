@@ -155,3 +155,13 @@ left behind. Restoration, fully documented:
 Post-restoration regression: 11/11 unit · 10/10 student · 2/2 conformance
 (frozen) · 2/2 (fixed harness) · 5/5 demos · lint clean both tops · dashboard
 auto-run live (51 retired / 52 cycles, CPI 1.02, LEDs 0x5B).
+
+## Demonstration Center (2026-11-29)
+
+Overview page redesigned into a searchable Demonstration Center: 12
+beginner programs (D01–D12, tests/library/) + 5 advanced examples, each with
+number, title, explanation, difficulty and documented expected result.
+"Assemble & Run" executes the selected program through the instructor
+assembler + real RTL and checks the LEDs against the documented expectation.
+Background auto-run removed (it raced user actions). Verification runner:
+scripts/run_library_tests.py → 17/17 PASS (doc/library_test_results.md).
