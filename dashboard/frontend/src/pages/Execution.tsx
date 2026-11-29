@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { archStateAt, decode, hex, type LoadResult, type SimResult } from '../api'
-import { WaveformEx, type WFGroup, type WFLane } from '../charts'
+import { WaveformEx, type WFLane } from '../charts'
 import { CycleToolbar, type CycleNav } from '../CycleToolbar'
 
 type Props = { sim: SimResult; loaded: LoadResult; nav: CycleNav }
@@ -44,6 +44,26 @@ function cycleSummary(sim: SimResult, idx: number): string {
   return 'IDLE — no instruction retires in this cycle (the single post-HLT observation cycle recorded before the trace ends).'
 }
 
+// One-sentence narrative of the displayed cycle, generated only from recorded
+// simulation values (no hardcoded examples).
+function whatHappens(sim: SimResult, idx: number): string {
+  const c = sim.cycles[idx]
+  const d = decode(c.ir)
+  if (c.halted) return 'The processor is halted (HLT executed). Nothing changes any more — the recorded history stays fully inspectable.'
+  if (c.stall) return `The ${d.op === 14 && !d.ioDir ? 'IN' : 'OUT'} on port 0x${hex(c.port, 2)} is waiting for io_ready: the machine stretches this cycle until the peripheral responds, and nothing else moves.`
+  const r = sim.retires.find(x => x.cyc === c.cyc)
+  if (!r) return 'Idle observation cycle after HLT — no instruction commits.'
+  const parts: string[] = []
+  if (d.op >= 4 && d.op <= 11) parts.push(`The ALU performs the ${d.mn} and produces the result 0x${hex(c.alu_res, 2)}.`)
+  if (r.rf_we) parts.push(`R${r.rf_addr} ← 0x${hex(c.wb_data, 2)} is written to the register file.`)
+  if (r.mem_we) parts.push(`Data memory [0x${hex(c.mem_addr, 2)}] receives 0x${hex(c.mem_wdata, 2)}.`)
+  if (c.io_wr) parts.push(`The processor writes 0x${hex(c.wdata, 2)} to I/O port 0x${hex(c.port, 2)}${c.port === 0x02 ? ` — the LEDs show 0x${hex(c.leds, 2)}` : ''}.`)
+  if (c.io_rd) parts.push(`The processor reads 0x${hex(c.rdata, 2)} from I/O port 0x${hex(c.port, 2)}.`)
+  if (c.flags_we) parts.push('The Z/N/C/V flags are updated.')
+  if (!parts.length) parts.push(`“${d.text}” commits with no architectural change.`)
+  return parts.join(' ')
+}
+
 export function ExecutionPage({ sim, loaded, nav }: Props) {
   const { idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode } = nav
   const c = sim.cycles[idx]
@@ -83,73 +103,29 @@ export function ExecutionPage({ sim, loaded, nav }: Props) {
   }, [win, sim])
 
   const opOf = (x: typeof c) => x.ir >> 12
-  const groups: WFGroup[] = [
-    {
-      title: 'Clock and Control',
-      desc: 'machine-wide state: clock, control FSM, retirement, halt, I/O wait',
-      open: true,
-      lanes: [
-        { name: 'clk', desc: '10 ns clock — every column is one complete clock cycle; the square wave marks successive cycles (a rising edge begins each one)', color: '#344054', values: win.map((_, i) => i % 2) },
-        { name: 'fsm', desc: 'control FSM state — run / wait (I/O) / halt', color: '#7048e8', values: win.map(x => x.fsm === 'halt' ? 2 : x.fsm === 'wait' ? 1 : 0), fmt: v => ['run', 'wait', 'halt'][v] ?? String(v) },
-        { name: 'retire', desc: 'pulses for one cycle when an instruction commits (architectural update)', color: '#12855f', values: win.map(x => x.retire ? 1 : 0) },
-        { name: 'stall', desc: 'I/O wait stretch: the current IN/OUT is held until io_ready returns', color: '#b54708', values: win.map(x => x.stall ? 1 : 0) },
-        { name: 'halted', desc: 'HLT observed — the machine stays here; history remains inspectable', color: '#d92d20', values: win.map(x => x.halted ? 1 : 0) },
-      ],
-    },
-    {
-      title: 'Instruction Fetch & Decode',
-      desc: 'program counter and the instruction word it addresses (shown as hex buses)',
-      lanes: [
-        { name: 'PC', desc: 'program counter / instruction address (9-bit, hex)', color: '#0b7285', values: win.map(x => x.pc), bus: true, fmt: v => '0x' + hex(v, 3) },
-        { name: 'IR', desc: 'instruction register — the 16-bit word read from IMEM (hex)', color: '#0b7285', values: win.map(x => x.ir), bus: true, fmt: v => '0x' + hex(v, 4) },
-        { name: 'opcode', desc: 'ir[15:12] — the operation being executed this cycle', color: '#0b7285', values: win.map(x => opOf(x)), bus: true, fmt: v => v >= 4 && v <= 11 ? MN[v] : v === 1 ? 'LDI' : v === 2 ? 'LD' : v === 3 ? 'ST' : v === 12 ? 'JMP' : v === 13 ? 'Bcc' : v === 14 ? 'IO' : v === 15 ? 'HLT' : v === 0 ? 'NOP' : String(v) },
-      ],
-    },
-    {
-      title: 'Register File',
-      desc: 'write port activity — the destination register and the value written back',
-      lanes: [
-        { name: 'rf_we', desc: 'gated register-file write enable (real RTL signal rf_we_q)', color: '#12855f', values: win.map(x => x.rf_we_q ? 1 : 0) },
-        { name: 'dest', desc: 'destination register field rd — written only when rf_we is high', color: '#12855f', values: win.map(x => x.rf_we_q ? decode(x.ir).rd : -1), fmt: v => 'R' + v },
-        { name: 'write data', desc: 'write-back value on the register-file write port (mux output wb_data)', color: '#12855f', values: win.map(x => x.rf_we_q ? x.wb_data : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-      ],
-    },
-    {
-      title: 'ALU and Flags',
-      desc: 'operand values are presented every cycle; they are architecturally meaningful only for the eight ALU opcodes',
-      lanes: [
-        { name: 'ALU op', desc: 'operation selected by the opcode (— when this is not an ALU instruction)', color: '#e8590c', values: win.map(x => (opOf(x) >= 4 && opOf(x) <= 11) ? opOf(x) : -1), fmt: v => MN[v] ?? String(v) },
-        { name: 'operand A', desc: 'ALU input a (register read port 1) — meaningful for ALU opcodes', color: '#e8590c', values: win.map(x => (opOf(x) >= 4 && opOf(x) <= 11) ? x.alu_a : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'operand B', desc: 'ALU input b (register read port 2)', color: '#e8590c', values: win.map(x => (opOf(x) >= 4 && opOf(x) <= 11) ? x.alu_b : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'result', desc: 'ALU result (captured from the RTL)', color: '#e8590c', values: win.map(x => (opOf(x) >= 4 && opOf(x) <= 11) ? x.alu_res : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'flags_we', desc: 'flags register write enable — only the eight ALU opcodes assert it', color: '#e8590c', values: win.map(x => x.flags_we ? 1 : 0) },
-        { name: 'Z N C V', desc: 'architectural flags register after each cycle (replayed from the retire trace)', color: '#e8590c', values: flagsByCol, fmt: v => `Z${(v >> 3) & 1} N${(v >> 2) & 1} C${(v >> 1) & 1} V${v & 1}` },
-      ],
-    },
-    {
-      title: 'Memory',
-      desc: 'data memory activity — writes commit on retire; reads are combinational (LD)',
-      lanes: [
-        { name: 'mem_we', desc: 'data-memory write enable — ST writes on its commit cycle', color: '#b54708', values: win.map(x => x.mem_we ? 1 : 0) },
-        { name: 'address', desc: 'DMEM address (rs1) — used by ST (write) and LD (read)', color: '#b54708', values: win.map(x => (opOf(x) === 2 || opOf(x) === 3) ? x.mem_addr : -1), bus: true, fmt: v => '[0x' + hex(v, 2) + ']' },
-        { name: 'write data', desc: 'value written by ST (rd field via read port 2)', color: '#b54708', values: win.map(x => x.mem_we ? x.mem_wdata : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'read data', desc: 'combinational read output for LD (dmem_rdata)', color: '#b54708', values: win.map(x => opOf(x) === 2 ? x.mem_rdata : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-      ],
-    },
-    {
-      title: 'I/O',
-      desc: 'I/O bus handshake — peripherals may hold io_ready low (wait stretch)',
-      lanes: [
-        { name: 'io_rd', desc: 'I/O read strobe (IN instruction)', color: '#7048e8', values: win.map(x => x.io_rd ? 1 : 0) },
-        { name: 'io_wr', desc: 'I/O write strobe (OUT instruction)', color: '#c2255c', values: win.map(x => x.io_wr ? 1 : 0) },
-        { name: 'port', desc: 'I/O port address (meaningful while io_rd/io_wr is high)', color: '#7048e8', values: win.map(x => (x.io_rd || x.io_wr) ? x.port : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'wdata', desc: 'value driven onto the I/O bus by OUT', color: '#7048e8', values: win.map(x => x.io_wr ? x.wdata : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'rdata', desc: 'value returned by the peripheral for IN', color: '#7048e8', values: win.map(x => x.io_rd ? x.rdata : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
-        { name: 'io_ready', desc: 'peripheral handshake — low stretches the cycle (SLOW_ECHO demo)', color: '#7048e8', values: win.map(x => x.ready ? 1 : 0) },
-      ],
-    },
+  // focused signal set for the waveform — every value from the actual trace;
+  // a -1 means "not applicable in this cycle" and is drawn as a gap
+  const lanes: WFLane[] = [
+    { name: 'clk', desc: '10 ns clock — every column is one complete clock cycle', color: '#344054', values: win.map((_, i) => i % 2) },
+    { name: 'FSM', desc: 'control FSM state: run / wait (I/O) / halt', color: '#7048e8', values: win.map(x => x.fsm === 'halt' ? 2 : x.fsm === 'wait' ? 1 : 0), fmt: v => ['run', 'wait', 'halt'][v] ?? String(v) },
+    { name: 'PC', desc: 'program counter (hex)', color: '#0b7285', values: win.map(x => x.pc), bus: true, fmt: v => '0x' + hex(v, 3) },
+    { name: 'IR', desc: 'instruction register — word fetched from IMEM (hex)', color: '#0b7285', values: win.map(x => x.ir), bus: true, fmt: v => '0x' + hex(v, 4) },
+    { name: 'opcode', desc: 'operation selected by ir[15:12]', color: '#0b7285', values: win.map(x => opOf(x)), bus: true, fmt: v => MN[v] ?? String(v) },
+    { name: 'retire', desc: 'pulses for one cycle when an instruction commits', color: '#12855f', values: win.map(x => x.retire ? 1 : 0) },
+    { name: 'rf_we', desc: 'register-file write enable (real gated RTL signal rf_we_q)', color: '#12855f', values: win.map(x => x.rf_we_q ? 1 : 0) },
+    { name: 'dest', desc: 'destination register — written only when rf_we is 1', color: '#12855f', values: win.map(x => x.rf_we_q ? decode(x.ir).rd : -1), fmt: v => 'R' + v },
+    { name: 'wdata', desc: 'value written into the destination register (write-back mux)', color: '#12855f', values: win.map(x => x.rf_we_q ? x.wb_data : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
+    { name: 'alu', desc: 'ALU result (captured; — when the instruction does not use the ALU)', color: '#e8590c', values: win.map(x => (opOf(x) >= 4 && opOf(x) <= 11) ? x.alu_res : -1), bus: true, fmt: v => '0x' + hex(v, 2) },
+    { name: 'mem_we', desc: 'data-memory write enable (ST)', color: '#b54708', values: win.map(x => x.mem_we ? 1 : 0) },
+    { name: 'flags', desc: 'Z N C V flags register after this cycle, in that order (replayed from the retire trace)', color: '#e8590c', values: flagsByCol, fmt: v => `${(v >> 3) & 1}${(v >> 2) & 1}${(v >> 1) & 1}${v & 1}` },
+    { name: 'io_rd', desc: 'I/O read strobe (IN)', color: '#7048e8', values: win.map(x => x.io_rd ? 1 : 0) },
+    { name: 'io_wr', desc: 'I/O write strobe (OUT)', color: '#c2255c', values: win.map(x => x.io_wr ? 1 : 0) },
+    { name: 'halted', desc: 'HLT observed', color: '#d92d20', values: win.map(x => x.halted ? 1 : 0) },
   ]
-  const allLanes = groups.flatMap(g => g.lanes)
+  // which displayed signals changed in the selected cycle (for the explanation panel)
+  const changedLanes = lanes
+    .filter(l => rel > 0 && l.values[rel] >= 0 && l.values[rel - 1] >= 0 && l.values[rel] !== l.values[rel - 1])
+    .map(l => l.name)
 
   // --- instruction timeline (generated from the retire trace) ---------------
   const timeline = useMemo(() => {
@@ -263,39 +239,25 @@ export function ExecutionPage({ sim, loaded, nav }: Props) {
           </select>
         </div>
         <p className="dim" style={{ margin: '0 0 10px', fontSize: 13 }}>
-          One column per recorded clock cycle, time running left to right, grouped exactly like
-          the processor's structure. Control signals switch between 0 and 1; buses are drawn as
-          stepped hex traces. <b>Click any column</b> to inspect that cycle — the panel above and
-          the table below update to its real values. A gap (—) means the signal is not applicable
-          in that cycle (e.g. the ALU group during a non-ALU instruction).
+          One signal per row, one column per recorded clock cycle. Hover a signal name for its
+          meaning; <b>click any column</b> to select that cycle; use the window selector to zoom.
+          A gap (—) means the signal is not applicable in that cycle — no fabricated values.
         </p>
-        <WaveformEx groups={groups} cycles={win.map(x => x.cyc)}
+        <WaveformEx lanes={lanes} cycles={win.map(x => x.cyc)}
           selected={rel} onSelect={r => setIdx(winStart + r)}
           label={`cycles ${win[0]?.cyc}–${c.cyc} of ${sim.cycles.length}`} />
 
-        <h3 className="dim" style={{ marginTop: 12, fontSize: 14 }}>
-          Selected cycle values — cycle {c.cyc}{rel > 0 ? ` (▲ = changed from cycle ${c.cyc - 1})` : ''}
-        </h3>
-        <div className="listing"><table>
-          <thead><tr><th>Signal</th><th className="plain">Value</th><th className="plain">Meaning</th></tr></thead>
-          <tbody>{allLanes.map(l => {
-            const v = l.values[rel]
-            const prev = rel > 0 ? l.values[rel - 1] : undefined
-            const changed = v >= 0 && prev !== undefined && prev >= 0 && v !== prev
-            return (
-              <tr key={l.name} style={{ opacity: v < 0 ? 0.55 : 1 }}>
-                <td style={{ color: l.color, fontWeight: 600 }}>{l.name}{changed ? ' ▲' : ''}</td>
-                <td className="mono">{v < 0 ? '—' : l.fmt ? l.fmt(v) : l.hex ? '0x' + hex(v, 2) : String(v)}</td>
-                <td className="plain dim" style={{ fontSize: 12 }}>{l.desc}</td>
-              </tr>
-            )
-          })}</tbody>
-        </table></div>
-        <p className="note">Every lane is sampled from the same iverilog run as the rest of the
-        application — the instrumented dashboard harness records the real control, datapath,
-        memory and I/O signals each cycle (the memory read data and register write-back probes
-        are simulation-only hierarchical references; frozen interfaces untouched). Nothing here
-        is illustrative or invented.</p>
+        <div style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '10px 14px', marginTop: 10 }}>
+          <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>What is happening in this cycle?</h3>
+          <p style={{ margin: '0 0 6px' }}>{whatHappens(sim, idx)}</p>
+          <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>
+            Cycle {c.cyc} of {sim.cycles.length} · FSM: {c.halted ? 'halt' : c.stall ? 'wait (I/O)' : 'run'} ·
+            signals that changed here: {changedLanes.length ? changedLanes.join(', ') : 'none of the displayed signals'}
+          </p>
+        </div>
+        <p className="note" style={{ marginTop: 8 }}>Every value comes from the same iverilog run
+        as the rest of the application; the register write-back and memory probes are
+        simulation-only hierarchical references — frozen interfaces untouched.</p>
       </div>
 
       <div className="panel">
