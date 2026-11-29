@@ -252,7 +252,7 @@
     <tr><td class="plain">3. Sequencing</td><td class="plain">control_unit (single-cycle FSM + IO wait), io_bus decode/handshake</td><td class="plain">2 unit TBs pass; §6.2 table checked per opcode</td></tr>
     <tr><td class="plain">4. Integration</td><td class="plain">dsd8_cpu (R18 routing, WB mux, trace) + dsd8_top (board wiring)</td><td class="plain">tb_dsd8_cpu trace diff, tb_dsd8_top board checks; lint clean</td></tr>
     <tr><td class="plain">5. Conformance</td><td class="plain">both golden samples through the frozen harness</td><td class="plain">2/2 byte-identical</td></tr>
-    <tr><td class="plain">6. Demos</td><td class="plain">multiply→LEDs, popcount→7-seg, bubble sort→DMEM/LEDs/seg/UART, UART TX</td><td class="plain">4/4 RTL = golden</td></tr>
+    <tr><td class="plain">6. Demos</td><td class="plain">multiply→LEDs, popcount→7-seg, bubble sort→DMEM/LEDs/seg/UART, UART TX — plus a 12-program beginner demonstration library (D01–D12: arithmetic, logic/shifts, control flow, memory & I/O) with a searchable Demonstration Center in the dashboard</td><td class="plain">5/5 demos + 12/12 library, all RTL = golden</td></tr>
     <tr><td class="plain">7. Extension</td><td class="plain">DSD-8 Studio dashboard + Tunable Digital Filter (software)</td><td class="plain">API + UI verified end-to-end in browser</td></tr>
   </table>
   <h3>8.1 · How golden-model comparison works</h3>

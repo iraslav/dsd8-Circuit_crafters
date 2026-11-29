@@ -17,7 +17,7 @@ typed live except where marked.
 
 | Click | Show | Explain |
 |---|---|---|
-| Program: `demo1_multiply_leds` → **Load & simulate (RTL)** | green badge "51 instructions retired in 52 cycles" | single-cycle core: CPI ≈ 1.0 + 1 halted cycle; RTL ran under iverilog, cross-checked against the golden simulator |
+| Library: select **D01 Addition of Two Numbers** → **Assemble & Run** | green badge "51 instructions retired in 52 cycles" | single-cycle core: CPI ≈ 1.0 + 1 halted cycle; RTL ran under iverilog, cross-checked against the golden simulator |
 | “Home” quick-access run + “Execution & Cycles” tab | status cards + "Golden reference vs RTL" table | every value comes from the real simulation; LEDs 0x5B both sides (13×7=91) |
 | “Processor Architecture” tab | live block diagram | teal-highlighted boxes are active *this cycle*; walk one ADD from PC → decoder → register file → ALU → write-back |
 
