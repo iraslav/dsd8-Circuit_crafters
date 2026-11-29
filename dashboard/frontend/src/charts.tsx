@@ -1,5 +1,5 @@
 // Lightweight dependency-free SVG charts for the dashboard.
-import React from 'react'
+import React, { useState } from 'react'
 
 export interface Series { name: string; color: string; points: number[] }
 
@@ -108,65 +108,116 @@ export function BarChart({ items, color = '#4fd1c5', unit = '' }: {
   )
 }
 
-// Interactive digital waveform: one column per recorded clock cycle, click a
-// column to select that cycle (the caller synchronises every page to it).
-export interface WFLane { name: string; desc: string; color: string; values: number[]; hex?: boolean }
+// Interactive grouped digital waveform: one column per recorded clock cycle,
+// expandable signal groups, click a column to select that cycle. A value of
+// -1 means "not applicable in this cycle" and is drawn as a gap.
+export interface WFLane { name: string; desc: string; color: string; values: number[]; hex?: boolean; fmt?: (v: number) => string; bus?: boolean }
+export interface WFGroup { title: string; desc?: string; lanes: WFLane[]; open?: boolean }
 
-export function WaveformEx({ lanes, cycles, selected, onSelect, label }: {
-  lanes: WFLane[]
+export function WaveformEx({ groups, cycles, selected, onSelect, label }: {
+  groups: WFGroup[]
   cycles: number[]            // absolute cycle number of each column
   selected: number            // index into cycles[] of the selected column
   onSelect: (rel: number) => void
   label?: string
 }) {
-  const W = 760, rowH = 25, L = 96
-  const H = lanes.length * rowH + 34
-  const n = Math.max(...lanes.map(l => l.values.length), 1)
+  const [closed, setClosed] = useState<Record<string, boolean>>({})
+  const W = 760, rowH = 25, grpH = 18, L = 110
+  const n = Math.max(...groups.flatMap(g => g.lanes.map(l => l.values.length)), 1)
+  const plotH = groups.reduce((a, g) => a + grpH + (closed[g.title] ? 0 : g.lanes.length * rowH), 0)
+  const H = 20 + plotH + 34
   const step = (W - L - 12) / (n || 1)
   const yOf = (v: number, y0: number, hi: number) =>
     (v === 0 || v === 1) ? (v ? y0 : y0 + hi) : y0 + hi - ((v % 16) / 15) * hi
   const tickEvery = Math.max(1, Math.ceil(n / 14))
+  const toggle = (t: string) => setClosed(c => ({ ...c, [t]: !c[t] }))
+  const valTxt = (lane: WFLane, v: number) =>
+    v < 0 ? '—' : lane.fmt ? lane.fmt(v) : lane.hex && !(v === 0 || v === 1) ? v.toString(16).toUpperCase() : String(v)
+  let y = 20
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" style={{ userSelect: 'none' }}>
       {label && <text x={L} y={10} className="tick2">{label}</text>}
-      {lanes.map((lane, li) => {
-        const y0 = 20 + li * rowH, hi = rowH - 12
-        const d: string[] = []
-        let prev: number | null = null
-        lane.values.forEach((v, i) => {
-          const x = L + i * step, y = yOf(v, y0, hi)
-          if (prev === null) d.push(`M${x},${y}`)
-          else {
-            const py = yOf(prev, y0, hi)
-            if (py !== y) d.push(`L${x},${py}`)
-            d.push(`L${x},${y}`)
+      {groups.map(g => {
+        const gy = y
+        y += grpH
+        const lanes = closed[g.title] ? [] : g.lanes
+        const laneEls = lanes.map((lane, li) => {
+          const y0 = gy + grpH + li * rowH
+          const hi = rowH - 12
+          const d: string[] = []
+          const changeIdx: number[] = []
+          if (lane.bus) {
+            // bus trace: stepped line at a fixed level, ticks at value changes
+            const yMid = y0 + Math.floor(hi / 2)
+            let pv: number | null = null
+            lane.values.forEach((v, i) => {
+              const x = L + i * step
+              if (v < 0) { pv = null; return }
+              if (pv === null) d.push(`M${x},${yMid}`)
+              else if (pv !== v) {
+                changeIdx.push(i)
+                d.push(`L${x},${yMid - 3}`, `L${x},${yMid + 3}`, `L${x},${yMid}`)
+              }
+              d.push(`L${x},${yMid}`)
+              pv = v
+            })
+          } else {
+            let prev: number | null = null
+            lane.values.forEach((v, i) => {
+              const x = L + i * step
+              if (v < 0) { prev = null; return }
+              const yy = yOf(v, y0, hi)
+              if (prev === null) d.push(`M${x},${yy}`)
+              else {
+                const py = yOf(prev, y0, hi)
+                if (py !== yy) d.push(`L${x},${py}`)
+                d.push(`L${x},${yy}`)
+              }
+              prev = v
+            })
           }
-          prev = v
+          const labelAt = (i: number) => lane.bus
+            ? (changeIdx.length > 0 && changeIdx.length <= 16 ? changeIdx.includes(i) : i % tickEvery === 0)
+            : i % tickEvery === 0
+          return (
+            <g key={g.title + li}>
+              <text x={4} y={y0 + hi - 2} className="tick">{lane.name}</text>
+              <line x1={L} x2={W - 12} y1={y0 + hi} y2={y0 + hi} className="grid" />
+              <path d={d.join(' ')} fill="none" stroke={lane.color} strokeWidth="1.4" />
+              {lane.values.map((v, i) => (v >= 0 && labelAt(i) ? (
+                <text key={i} x={L + i * step} y={y0 - 2} className="tick2" textAnchor="middle">
+                  {valTxt(lane, v)}
+                </text>
+              ) : null))}
+            </g>
+          )
         })
+        y += lanes.length * rowH
         return (
-          <g key={li}>
-            <text x={4} y={y0 + hi - 2} className="tick">{lane.name}</text>
-            <line x1={L} x2={W - 12} y1={y0 + hi} y2={y0 + hi} className="grid" />
-            <path d={d.join(' ')} fill="none" stroke={lane.color} strokeWidth="1.4" />
-            {lane.values.map((v, i) => (i % tickEvery === 0 ? (
-              <text key={i} x={L + i * step} y={y0 - 2} className="tick2" textAnchor="middle">
-                {lane.hex && !(v === 0 || v === 1) ? v.toString(16).toUpperCase() : String(v)}
+          <g key={g.title}>
+            <g style={{ cursor: 'pointer' }} onClick={() => toggle(g.title)}>
+              <rect x={4} y={gy - 10} width={W - 16} height={grpH} fill="transparent" />
+              <text x={4} y={gy + 2} className="tick" style={{ fontWeight: 700 }}>
+                {closed[g.title] ? '▸' : '▾'} {g.title}
               </text>
-            ) : null))}
+              {g.desc && <text x={L} y={gy + 2} className="tick2">{g.desc}</text>}
+              <text x={W - 14} y={gy + 2} className="tick2" textAnchor="end">{g.lanes.length} signals</text>
+            </g>
+            {laneEls}
           </g>
         )
       })}
       {/* selected-cycle highlight + clickable columns */}
       {selected >= 0 && selected < n && (
-        <rect x={L + selected * step - step / 2} y={20} width={Math.max(step, 2)} height={lanes.length * rowH - 4}
+        <rect x={L + selected * step - step / 2} y={20} width={Math.max(step, 2)} height={plotH}
           fill="#0b7285" opacity="0.08" />
       )}
+      <text x={4} y={H - 18} className="tick2">cycle</text>
       {cycles.map((cyc, i) => (i % tickEvery === 0 ? (
         <text key={`ax${i}`} x={L + i * step} y={H - 18} className="tick2" textAnchor="middle">{cyc}</text>
       ) : null))}
-      <text x={4} y={H - 18} className="tick2">cycle</text>
       {cycles.map((cyc, i) => (
-        <rect key={`hit${i}`} x={L + i * step - step / 2} y={20} width={Math.max(step, 2)} height={lanes.length * rowH - 4}
+        <rect key={`hit${i}`} x={L + i * step - step / 2} y={20} width={Math.max(step, 2)} height={plotH}
           fill="transparent" style={{ cursor: 'pointer' }}
           onClick={() => onSelect(i)} />
       ))}

@@ -43,6 +43,8 @@ export interface CycleRec {
   alu_active: boolean
   alu_a: number; alu_b: number; alu_res: number
   alu_z: boolean; alu_n: boolean; alu_c: boolean; alu_v: boolean
+  mem_rdata: number; wb_data: number
+  mem_addr: number; mem_wdata: number; rf_we_q: boolean
 }
 export interface RetireRec {
   cyc: number; pc: number; ir: number
@@ -150,3 +152,16 @@ export function decode(ir: number) {
 
 export const hex = (v: number, w: number) => v.toString(16).toUpperCase().padStart(w, '0')
 export const TEAM = 'Circuit Crafters'
+
+// Architectural register file / flags AFTER a given cycle, replayed from the
+// retire trace (one shared definition so every page agrees).
+export function archStateAt(sim: SimResult, cyc: number) {
+  let flags = '0000'
+  let regs = [0, 0, 0, 0, 0, 0, 0, 0]
+  for (const r of sim.retires) {
+    if (r.cyc > cyc) break
+    flags = r.flags
+    if (r.rf_we) regs = r.regs_after
+  }
+  return { flags, regs }
+}

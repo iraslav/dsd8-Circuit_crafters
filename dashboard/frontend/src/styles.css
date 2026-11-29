@@ -162,3 +162,7 @@ a { color: var(--accent); }
   .col { min-width: 100%; }
   .row { gap: 12px; }
 }
+
+/* data-movement animation on active buses in the Architecture diagram */
+@keyframes dsd8flow { to { stroke-dashoffset: -20; } }
+svg path.flow { stroke-dasharray: 6 4; animation: dsd8flow 0.8s linear infinite; }

@@ -180,6 +180,14 @@ def parse_log(lines):
                 "alu_res": int(p[25], 16),
                 "alu_z": p[26] == "1", "alu_n": p[27] == "1",
                 "alu_c": p[28] == "1", "alu_v": p[29] == "1",
+                # added later (dashboards compiled before this produce no
+                # fields 30+): memory read data, write-back data, memory
+                # address/data and the gated register-file write enable
+                "mem_rdata": int(p[30], 16) if len(p) > 30 else 0,
+                "wb_data": int(p[31], 16) if len(p) > 31 else 0,
+                "mem_addr": int(p[32], 16) if len(p) > 32 else 0,
+                "mem_wdata": int(p[33], 16) if len(p) > 33 else 0,
+                "rf_we_q": p[34] == "1" if len(p) > 34 else False,
             }
             # ALU operands/result are only architecturally meaningful for the
             # eight ALU opcodes (0x4..0xB); mark everything else idle
