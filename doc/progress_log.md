@@ -281,3 +281,29 @@ The stepper/validation/preset-purpose/verdict/CSV batch on the Digital
 Filter page was reverted at the team's request; the page is back to the
 state before that change (tooltips, presets, workflow strip and chart
 explanations from earlier iterations remain).
+
+## Digital Filter lab polish (2026-11-30)
+
+Focused improvements to the existing Filter page only. Introduction trimmed
+to one short software-feature line (SciPy/workflow paragraph and the
+"classic demo" signal blurb removed; heading kept). Signal selection now
+offers eight genuinely generated waveforms — Sine, Mixed Sine Waves, Square,
+Triangle, Sawtooth, Step, Impulse, White Noise (dsp.py preset() extended
+with sine/triangle/sawtooth/impulse/white_noise; all respect the selected
+fs, and changing fs regenerates the generated signal while uploaded CSVs
+keep their data). A one-line plain-language description appears under the
+method selector for each of the five methods. All four filter types keep
+their correct cutoff inputs (single Wn for low/high-pass, Wn1/Wn2 for
+band types) with frequency validation against fs (Nyquist) and Wn1 < Wn2.
+Design/Apply flow retained; changing settings after a design now shows
+"settings changed — Design again" and marks the filtered result as outdated
+until re-applied (derived from the design object's own recorded
+method/type/order/fs/Wn, not guessed). Original vs Filtered stays the main
+output with Sample/Amplitude axis labels; Frequency Response and FFT
+explanations shortened to one line each; the transfer-function equation and
+pole/zero detail removed (coefficients remain in the collapsed section with
+numerator/denominator headers). Browser-tested: all 8 signals generate and
+update charts, all 5 method descriptions, all 4 types design and apply,
+validation errors, staleness hints appear and clear, fs regeneration.
+Regression: 11/11 unit · 10/10 student · 2/2 conformance (frozen) · 2/2
+(fixed) · 5/5 demos · 17/17 library.

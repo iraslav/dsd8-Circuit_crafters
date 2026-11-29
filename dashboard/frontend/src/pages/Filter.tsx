@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { LineChart } from '../charts'
 
-// Tunable Digital Filter — three clean areas: (1) signal + configuration,
-// (2) signal comparison, (3) frequency analysis. Coefficients and detailed
-// numeric tables live in expandable sections. The DSP engine is unchanged.
+// Tunable Digital Filter — a software DSP laboratory inside the dashboard
+// (separate from the Verilog processor): pick a signal, configure and design
+// a filter, apply it, and compare original vs filtered with frequency
+// analysis. Coefficients and advanced details stay in collapsed sections.
 export function FilterPage() {
   const [presetName, setPresetName] = useState('sine_mix')
   const [sig, setSig] = useState<{ x: number[]; fs: number; source: string } | null>(null)
@@ -21,22 +22,59 @@ export function FilterPage() {
   const [err, setErr] = useState('')
   const isBand = ftype === 'bandpass' || ftype === 'bandstop'
 
+  const SIGNALS: { key: string; label: string }[] = [
+    { key: 'sine', label: 'Sine Wave' },
+    { key: 'sine_mix', label: 'Mixed Sine Waves' },
+    { key: 'square', label: 'Square Wave' },
+    { key: 'triangle', label: 'Triangle Wave' },
+    { key: 'sawtooth', label: 'Sawtooth Wave' },
+    { key: 'step', label: 'Step Signal' },
+    { key: 'impulse', label: 'Impulse Signal' },
+    { key: 'white_noise', label: 'White Noise' },
+  ]
+  const METHOD_DESC: Record<string, string> = {
+    butter: 'Butterworth: smooth response without passband ripples.',
+    cheby1: 'Chebyshev I: sharper filtering with passband ripples.',
+    cheby2: 'Chebyshev II: sharper filtering with stopband ripples.',
+    ellip: 'Elliptic: very sharp filtering with ripples in both bands.',
+    bessel: 'Bessel: better preservation of signal shape and timing.',
+  }
+
   const loadPreset = async (name: string, f = fs) => {
     setErr(''); try {
       const s = await api.signal(name, f)
-      setSig({ x: s.x, fs: s.fs, source: `generated preset “${name}” (${s.x.length} samples)` })
+      setSig({ x: s.x, fs: s.fs, source: `generated signal “${name}” (${s.x.length} samples at fs ${s.fs} Hz)` })
       setPresetName(name)
     } catch (e: any) { setErr(String(e.message ?? e)) }
   }
   useEffect(() => { loadPreset('sine_mix') }, [])
 
+  // regenerate the generated signal when fs changes (uploaded CSVs keep their data)
+  useEffect(() => {
+    if (sig && !sig.source.includes('uploaded')) loadPreset(presetName, fs)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fs])
+
+  // frequency validation — never silently accept an invalid configuration
+  const configError = (): string | null => {
+    if (!(fs > 0)) return 'Sampling frequency fs must be a positive number.'
+    const vals = isBand ? [wn1, wn2] : [wn1]
+    if (vals.some(v => !(v > 0))) return 'Cutoff frequency Wn must be positive.'
+    if (vals.some(v => v >= fs / 2)) return `Cutoff frequency must stay below fs/2 = ${fs / 2} Hz (Nyquist).`
+    if (isBand && wn1 >= wn2) return 'Lower cutoff Wn1 must be smaller than upper cutoff Wn2.'
+    return null
+  }
   const doDesign = async () => {
+    const v = configError()
+    if (v) { setErr(v); return }
     setErr(''); setApplied(null)
     try { setDesign(await api.design({ method, ftype, order, wn: isBand ? [wn1, wn2] : wn1, fs })) }
     catch (e: any) { setErr(String(e.message ?? e)) }
   }
   const doApply = async () => {
     if (!design || !sig) return
+    const v = configError()
+    if (v) { setErr(v); return }
     setErr('')
     try { setApplied(await api.apply(design, sig.x, filtfilt)) }
     catch (e: any) { setErr(String(e.message ?? e)) }
@@ -66,32 +104,32 @@ export function FilterPage() {
       setApplied(null)
     } catch (e: any) { setErr(String(e.message ?? e)) }
   }
+
   const showN = Math.min(applied ? applied.y.length : 0, 1200)
   const xShow = sig ? sig.x.slice(0, showN) : []
 
-  const SIG_DESC: Record<string, string> = {
-    sine_mix: 'several sine tones mixed — the classic demo: keep the low tone, reject the high ones',
-    sine_noise: 'a sine tone buried in broadband noise — tests noise reduction',
-    square: 'square wave rich in harmonics — shows how the filter rounds sharp edges',
-    chirp: 'a frequency that sweeps upward — shows exactly where the filter stops passing',
-    step: 'an abrupt step — shows ringing, overshoot and how the filter settles',
-  }
-  type Preset = { name: string; method: string; ftype: string; order: number; wn: number | [number, number] }
-  const FILTER_PRESETS: Preset[] = [
-    { name: 'Noise reduction (low-pass)', method: 'butter', ftype: 'lowpass', order: 4, wn: 40 },
-    { name: 'Remove drift (high-pass)', method: 'butter', ftype: 'highpass', order: 4, wn: 200 },
-    { name: 'Isolate a tone (band-pass)', method: 'butter', ftype: 'bandpass', order: 4, wn: [60, 220] },
-    { name: 'Gentle smoothing (low-pass)', method: 'bessel', ftype: 'lowpass', order: 3, wn: 80 },
+  // outdated indicators, derived from the design object itself (no guessing)
+  const cfgWn = isBand ? `${wn1},${wn2}` : String(wn1)
+  const designStale = !!design && (design.method !== method || design.ftype !== ftype ||
+    design.order !== order || design.fs !== fs || design.wn_hz.join(',') !== cfgWn)
+  const resultStale = !!applied && (designStale || applied.filtfilt !== filtfilt)
+
+  // presets (supported configurations only)
+  const FILTER_PRESETS = [
+    { name: 'Noise reduction (low-pass)', method: 'butter', ftype: 'lowpass', order: 4, wn: 40 as number | [number, number] },
+    { name: 'Remove drift (high-pass)', method: 'butter', ftype: 'highpass', order: 4, wn: 200 as number | [number, number] },
+    { name: 'Isolate a tone (band-pass)', method: 'butter', ftype: 'bandpass', order: 4, wn: [60, 220] as number | [number, number] },
+    { name: 'Gentle smoothing (low-pass)', method: 'bessel', ftype: 'lowpass', order: 3, wn: 80 as number | [number, number] },
   ]
-  const doPreset = async (pr: Preset) => {
+  const doPreset = async (pr: typeof FILTER_PRESETS[number]) => {
     if (!sig) return
     setMethod(pr.method); setFtype(pr.ftype); setOrder(pr.order)
     if (Array.isArray(pr.wn)) { setWn1(pr.wn[0]); setWn2(pr.wn[1]) } else setWn1(pr.wn)
     setErr(''); setApplied(null)
     try {
-      const dsgn = await api.design({ method: pr.method, ftype: pr.ftype, order: pr.order, wn: pr.wn, fs: sig.fs })
-      setDesign(dsgn)
-      setApplied(await api.apply(dsgn, sig.x, filtfilt))
+      const d = await api.design({ method: pr.method, ftype: pr.ftype, order: pr.order, wn: pr.wn, fs: sig.fs })
+      setDesign(d)
+      setApplied(await api.apply(d, sig.x, filtfilt))
     } catch (e: any) { setErr(String(e.message ?? e)) }
   }
 
@@ -99,27 +137,21 @@ export function FilterPage() {
     <>
       {/* (1) signal input + filter configuration */}
       <div className="panel">
-        <h3>Signal &amp; filter configuration</h3>
-        <p className="dim" style={{ fontSize: 13, margin: '2px 0 8px' }}>
-          <b>Software feature — not processor hardware.</b> This tunable filter is implemented in
-          SciPy inside this dashboard application; it is separate from the DSD-8 Verilog processor
-          and does not modify the RTL. Workflow: <b>1</b> pick or upload a signal → <b>2</b>
-          configure the filter → <b>3</b> Design (compute coefficients) → <b>4</b> Apply (filter
-          the samples) → <b>5</b> compare original vs filtered → <b>6</b> read the frequency
-          response and attenuation below.
+        <h3>Signal &amp; Filter Configuration</h3>
+        <p className="dim" style={{ fontSize: 12.5, margin: '2px 0 8px' }}>
+          A software DSP feature of this dashboard — separate from the Verilog processor hardware.
         </p>
         <div className="controls">
           <label className="dim">signal</label>
           <select value={presetName} onChange={e => loadPreset(e.target.value)}>
-            {['sine_mix', 'sine_noise', 'square', 'chirp', 'step'].map(n => <option key={n}>{n}</option>)}
+            {SIGNALS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
           <label className="dim" title="Sampling frequency: how many samples per second the signal uses. Every cutoff below is expressed in the same unit.">fs (Hz)</label>
           <input type="number" value={fs} style={{ width: 80 }} onChange={e => setFs(Number(e.target.value))} />
           <span className="dim" style={{ fontSize: 12.5 }}>{sig?.source}</span>
         </div>
-        <p className="dim" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{SIG_DESC[presetName] ?? ''}</p>
         <div className="controls">
-          <label className="dim" title="Which design algorithm computes the coefficients: butter = maximally flat; cheby1 = ripple in the passband; cheby2 = ripple in the stopband; ellip = ripple in both (sharpest); bessel = smoothest delay behaviour">method</label>
+          <label className="dim" title="Which design algorithm computes the coefficients">method</label>
           <select value={method} onChange={e => setMethod(e.target.value)}>
             {['butter', 'cheby1', 'cheby2', 'ellip', 'bessel'].map(m => <option key={m}>{m}</option>)}
           </select>
@@ -135,25 +167,11 @@ export function FilterPage() {
           <label className="dim" title="Zero-phase (filtfilt) filters forward and backward, so the output has no time delay; the default causal filter (sosfilt) introduces a small lag"><input type="checkbox" checked={filtfilt} onChange={e => setFiltfilt(e.target.checked)} /> zero-phase</label>
           <span style={{ flex: 1 }} />
           <button onClick={doDesign} disabled={!sig}>Design</button>
-          <button className="primary" onClick={doApply} disabled={!design || !sig}>Apply filter</button>
+          <button className="primary" onClick={doApply} disabled={!design || !sig}>Apply Filter</button>
         </div>
-        <div className="controls">
-          <span className="dim" style={{ fontSize: 12 }}>presets</span>
-          {FILTER_PRESETS.map(pr => (
-            <button key={pr.name} title="Sets method, type, order and cutoff(s), then designs and applies immediately" onClick={() => doPreset(pr)}>{pr.name}</button>
-          ))}
-        </div>
-        <details className="fold">
-          <summary>What these options mean (short reference)</summary>
-          <table><tbody>
-            <tr><td className="plain" style={{ width: 150 }}>method</td><td>the design algorithm that computes the coefficients from your specification: <b>butter</b> = maximally flat passband (smoothest); <b>cheby1</b> = steeper rolloff but ripple in the passband; <b>cheby2</b> = flat passband, ripple in the stopband; <b>ellip</b> = steepest transition, ripple in both bands; <b>bessel</b> = flattest group delay (least waveform distortion, gentlest rolloff)</td></tr>
-            <tr><td className="plain">type</td><td>which frequency range survives: low-pass, high-pass, band-pass, band-stop</td></tr>
-            <tr><td className="plain">order</td><td>filter complexity — higher = sharper cutoff, more ringing</td></tr>
-            <tr><td className="plain">fs</td><td>sampling frequency of the signal; everything else is relative to it</td></tr>
-            <tr><td className="plain">Wn</td><td>cutoff frequency(ies) — the edge(s) of the passband, in Hz</td></tr>
-            <tr><td className="plain">zero-phase</td><td>forward+backward filtering (filtfilt): the output has no time delay, but it is <b>non-causal</b> — it uses future samples, so it only works on offline/recorded signals like these, not real-time streams; it also roughly doubles the effective attenuation</td></tr>
-          </tbody></table>
-        </details>
+        <p className="dim" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{METHOD_DESC[method]}</p>
+        {designStale && <p className="note" style={{ margin: '0 0 6px' }}>Settings changed since the last
+        Design — press <b>Design</b> again to update the coefficients.</p>}
         {err && <div className="errbox">{err}</div>}
         {design && (
           <p className="mono dim" style={{ marginBottom: 0 }}>
@@ -169,68 +187,56 @@ export function FilterPage() {
         </details>
         <details className="fold" open={!!design}>
           <summary>Coefficients (second-order sections)</summary>
-          {design ? <>
-            <div className="listing"><table>
-              <thead><tr><th>#</th><th>b0..b2 (numerator — zeros)</th><th>a0..a2 (denominator — poles)</th></tr></thead>
-              <tbody>{design.sos.map((s, i) => (
-                <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
-                  <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
-              ))}</tbody>
-            </table></div>
-            <p className="note">Each second-order section realises H(z) = (b0 + b1·z⁻¹ + b2·z⁻²) /
-            (a0 + a1·z⁻¹ + a2·z⁻²) — the b coefficients place the zeros (they shape the stopband),
-            the a coefficients place the poles (they set the resonance and stability). The
-            cascade of sections is the complete filter; stability was checked from the poles
-            above.</p>
-          </> : <p className="dim">Design a filter first.</p>}
+          {design ? <div className="listing"><table>
+            <thead><tr><th>#</th><th>b0..b2 (numerator)</th><th>a0..a2 (denominator)</th></tr></thead>
+            <tbody>{design.sos.map((s, i) => (
+              <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
+                <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
+            ))}</tbody>
+          </table></div> : <p className="dim">Design a filter first.</p>}
         </details>
       </div>
 
-      {/* (2) signal comparison */}
+      {/* (2) main output: original vs filtered */}
       <div className="panel">
-        <h3>Original vs filtered signal</h3>
+        <h3>Original vs Filtered Signal</h3>
         {applied ? <>
           <LineChart series={[
             { name: 'original', color: '#0b7285', points: xShow },
             { name: 'filtered', color: '#e8590c', points: applied.y.slice(0, showN) },
-          ]} xLabel="sample" />
+          ]} xLabel="Sample" yLabel="Amplitude" />
           <p className="dim" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
-            Time domain, first {showN} samples: the blue trace is the input, orange is the filtered
-            output. A working low-pass looks smoother than the input; a high-pass removes slow
-            drift; a band-pass keeps only the target tone.
+            Blue = input, orange = filtered output (first {showN} samples).
           </p>
+          {resultStale && <p className="note" style={{ margin: '6px 0 0' }}>The filtered result shown was
+          computed with previous settings — press <b>Apply Filter</b> again to update it.</p>}
           <div className="kpis" style={{ marginTop: 10 }}>
             <div className="card"><div className="k">Processing time</div><div className="v small">{applied.processing_ms} ms</div></div>
             <div className="card"><div className="k">RMS in → out</div><div className="v small">{applied.rms_in} → {applied.rms_out}</div></div>
             <div className="card"><div className="k">Samples</div><div className="v small">{applied.n_samples}</div></div>
-              <div className="card"><div className="k">Method</div><div className="v small">{filtfilt ? 'sosfiltfilt (zero-phase)' : 'sosfilt (causal)'}</div></div>
-            </div>
-          <p className="note" style={{ marginTop: 8 }}><b>Where each number comes from:</b>
-          <b> configured</b> — method, type, order, Wn, fs (you set these);
-          <b> calculated</b> — coefficients, SOS sections, poles (from the design step);
-          <b> measured</b> — RMS in/out, component attenuation, processing time (computed from
-          the actual filtered output, never assumed).</p>
+            <div className="card"><div className="k">Method</div><div className="v small">{filtfilt ? 'sosfiltfilt (zero-phase)' : 'sosfilt (causal)'}</div></div>
+          </div>
+          <p className="note" style={{ marginTop: 8 }}>Configured: fs, Wn, order · calculated:
+          coefficients · measured: RMS, attenuation, processing time.</p>
         </> : <p className="dim">Design and apply a filter to see the comparison here.</p>}
       </div>
 
-      {/* (3) frequency response + analysis */}
+      {/* (3) frequency analysis */}
       <div className="row">
         <div className="panel col">
-          <h3>Frequency response |H| (dB)</h3>
+          <h3>Frequency Response |H| (dB)</h3>
           {applied
             ? <>
               <LineChart series={[{ name: '|H|', color: '#0ca678', points: applied.resp_db }]} xLabel="Hz" yLabel="dB" />
               <p className="dim" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
-                The filter's own transfer function, <b>calculated from the designed coefficients</b>
-                (theoretical response): how much each frequency is passed (0 dB = unchanged,
-                −20 dB = kept at 10%). Read the cutoff as the knee where the curve starts
-                falling. The FFT chart beside it is <b>measured</b> on the actual filtered output.
+                Calculated from the designed coefficients — how much of each frequency survives.
+                Near 0 dB = passband, strongly negative = stopband, Wn = cutoff.
               </p>
             </>
             : <p className="dim">Apply a filter to see its frequency response.</p>}
         </div>
         <div className="panel col">
-          <h3>FFT before / after (dB)</h3>
+          <h3>FFT Before / After (dB)</h3>
           {applied
             ? <>
               <LineChart series={[
@@ -238,8 +244,8 @@ export function FilterPage() {
                 { name: 'output', color: '#e8590c', points: applied.fft_out_db.slice(0, 256) },
               ]} xLabel="freq bin" yLabel="dB" />
               <p className="dim" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
-                Measured spectrum of the actual signals: blue peaks are the input's frequencies,
-                orange the output's — peaks inside the passband survive, peaks outside drop.
+                Measured from the actual samples — blue peaks = input, orange = output; peaks
+                outside the passband drop (bin × fs / N = Hz).
               </p>
             </>
             : <p className="dim">Apply a filter to see the FFT comparison.</p>}
