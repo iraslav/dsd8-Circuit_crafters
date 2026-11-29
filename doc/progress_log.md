@@ -327,3 +327,17 @@ scope). Cleaned from the repository: the stale pre-redesign nested snapshot
 Regression after cleanup: 11/11 unit · 10/10 student · 2/2 conformance
 (frozen) · 2/2 (fixed) · 5/5 demos · 17/17 library; report and dashboard
 pages sanity-checked in the browser.
+
+## Report presentation pass (2026-11-30)
+
+The graded web report was reviewed end-to-end and polished: the internal
+"Git evidence" commit-hash table (§9) replaced with a clean regression-
+closure statement; the closing documentation-pointer note removed; §18
+"How to run the project" added (prerequisites, starting the dashboard,
+opening the report, running every verification script from the CLI); smooth
+scroll-reveal animations added with a prefers-reduced-motion fallback; facts
+refreshed — Icarus 12.0 (version-pinned build), the eight filter signals and
+usability features, the 17-program library in the module table, footer date.
+Bug-log link wording tidied. Verified in the browser: 18 sections, reveal
+animations fire on scroll, run-guide present, no commit hashes or internal
+pointers remain.
