@@ -128,9 +128,26 @@ def preset(name: str, fs: float = 1000.0, seconds: float = 1.0) -> dict:
         rng = np.random.default_rng(42)
         x = np.sin(2 * np.pi * 10 * t) + 0.6 * rng.standard_normal(n)
         comps = [10]
+    elif name == "sine":
+        x = np.sin(2 * np.pi * 10 * t)
+        comps = [10]
     elif name == "square":
         x = 0.8 * signal.square(2 * np.pi * 10 * t)
         comps = [10, 30, 50]
+    elif name == "triangle":
+        x = 0.8 * signal.sawtooth(2 * np.pi * 10 * t, width=0.5)
+        comps = [10, 30, 50]
+    elif name == "sawtooth":
+        x = 0.8 * signal.sawtooth(2 * np.pi * 10 * t, width=1.0)
+        comps = [10, 20, 30, 40]
+    elif name == "impulse":
+        x = np.zeros(n)
+        x[min(10, n - 1)] = 1.0
+        comps = []
+    elif name == "white_noise":
+        rng = np.random.default_rng(42)
+        x = 0.5 * rng.standard_normal(n)
+        comps = []
     elif name == "chirp":
         x = signal.chirp(t, f0=5, f1=150, t1=seconds, method="linear")
         comps = []

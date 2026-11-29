@@ -245,7 +245,7 @@ def _count_found_by(rows):
 @app.get("/api/filter/presets")
 def filter_presets():
     out = []
-    for name in ("sine_mix", "sine_noise", "square", "chirp", "step"):
+    for name in ("sine", "sine_mix", "square", "triangle", "sawtooth", "step", "impulse", "white_noise"):
         p = dsp.preset(name)
         p["x"] = p["x"][:400]           # preview payload; /filter/signal has the full one
         p["n"] = len(dsp.preset(name)["x"])
