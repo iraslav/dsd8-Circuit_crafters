@@ -111,16 +111,18 @@ def prepare(source: str) -> dict:
     (d / "program.hex").write_text("".join(f"{w:04X}\n" for w in padded))
 
     exe = d / "sim.vvp"
-    if not exe.exists():
-        try:
-            iverilog = _find_tool("iverilog")
-        except RuntimeError as e:
-            raise RuntimeError(str(e))
+    ver_marker = d / "toolchain.version"
+    iverilog = _find_tool("iverilog")
+    ver = subprocess.run([iverilog, "-V"], capture_output=True, text=True).stdout.splitlines()[0]
+    # recompile when the toolchain changes — a sim.vvp compiled by another
+    # iverilog version will not load under the current vvp
+    if not exe.exists() or not ver_marker.exists() or ver_marker.read_text(encoding="utf-8") != ver:
         srcs = sorted(RTL.glob("*.v")) + [SIM / "peripherals.v", SIM / "tb_dashboard.v"]
         r = subprocess.run([iverilog, "-g2005", "-o", str(exe)] + [str(s) for s in srcs],
                            capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise RuntimeError("iverilog failed: " + (r.stdout + r.stderr)[-2000:])
+        ver_marker.write_text(ver, encoding="utf-8")
 
     return {
         "dir": d,
