@@ -220,3 +220,42 @@ every changed page (nav order, D01 run, error display with line numbers,
 waveform click→sync, module inspector, presets). Regression: 11/11 unit ·
 10/10 student · 2/2 conformance (frozen) · 2/2 (fixed harness) · 5/5 demos
 · 17/17 library.
+
+## Independent cycle navigation + educational waveform (2026-11-29)
+
+Navigation-state fix: Architecture, Execution and Components now each own
+their selected cycle (per-page players in App; one shared simulation trace).
+Navigating on one page no longer moves another; a new run resets all three
+to cycle 1. Toolbar wording: "Cycle X of Y".
+
+Simulation instrumentation (tb_dashboard.v, appended fields only — frozen
+interfaces untouched): C record now also carries dmem_rdata (memory read
+data for LD), wb_data (register write-back mux output), rf_rd1/rf_rd2 (the
+memory address and ST write-data buses) and rf_we_q (the gated register
+write enable), probed hierarchically from dsd8_cpu. Parser accepts logs
+with or without the new fields.
+
+Execution page rebuilt around the selected cycle: an 11-row inspector
+(cycle, FSM, PC, IR, instruction, source/destination registers, ALU
+operation/operands/result, register write, memory access, I/O activity,
+flags, status — "—" where not applicable), a human-readable COMMIT /
+I-O WAIT / HALTED / IDLE cycle description derived only from recorded
+signals (single-cycle semantics stated explicitly), an instruction timeline
+generated from the retire trace (commit cycle, latency, actual activity,
+I/O waits), and a logic-analyzer waveform: six collapsible groups (Clock
+and Control / Instruction Fetch & Decode / Register File / ALU and Flags /
+Memory / I/O) with full PC/IR hex buses (no more pc[11:8]/pc[7:0] splits),
+FSM shown as run/wait/halt, "not applicable" gaps instead of misleading
+values, a per-cycle values panel with change markers, 16–96-cycle zoom and
+click-a-column inspection. Architecture: animated data-flow on active buses
+(marching-ants stroke) and an "active this cycle" row in the inspector.
+Components: own toolbar, "active this cycle" row and a live-data vs
+documentation distinction note. Digital Filter: method comparison, zero-
+phase limitations, coefficient table explained (b = zeros, a = poles),
+calculated-vs-measured distinction on the response charts.
+
+Browser-verified: independence matrix (Arch 5 / Exec 3 / Comp 1 persist
+across page switches), Reset/Step cycle/Step instruction, column click →
+values panel, group collapse, flow animation, D04 run resetting every page
+(Cycle 1 of 39). Regression: 11/11 unit · 10/10 student · 2/2 conformance
+(frozen) · 2/2 (fixed) · 5/5 demos · 17/17 library.

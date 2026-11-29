@@ -146,12 +146,12 @@ export function FilterPage() {
         <details className="fold">
           <summary>What these options mean (short reference)</summary>
           <table><tbody>
-            <tr><td className="plain" style={{ width: 150 }}>method</td><td>the design algorithm that computes the coefficients from your specification</td></tr>
+            <tr><td className="plain" style={{ width: 150 }}>method</td><td>the design algorithm that computes the coefficients from your specification: <b>butter</b> = maximally flat passband (smoothest); <b>cheby1</b> = steeper rolloff but ripple in the passband; <b>cheby2</b> = flat passband, ripple in the stopband; <b>ellip</b> = steepest transition, ripple in both bands; <b>bessel</b> = flattest group delay (least waveform distortion, gentlest rolloff)</td></tr>
             <tr><td className="plain">type</td><td>which frequency range survives: low-pass, high-pass, band-pass, band-stop</td></tr>
             <tr><td className="plain">order</td><td>filter complexity — higher = sharper cutoff, more ringing</td></tr>
             <tr><td className="plain">fs</td><td>sampling frequency of the signal; everything else is relative to it</td></tr>
             <tr><td className="plain">Wn</td><td>cutoff frequency(ies) — the edge(s) of the passband, in Hz</td></tr>
-            <tr><td className="plain">zero-phase</td><td>forward+backward filtering (filtfilt): no delay, but it is non-causal — for offline data like these signals</td></tr>
+            <tr><td className="plain">zero-phase</td><td>forward+backward filtering (filtfilt): the output has no time delay, but it is <b>non-causal</b> — it uses future samples, so it only works on offline/recorded signals like these, not real-time streams; it also roughly doubles the effective attenuation</td></tr>
           </tbody></table>
         </details>
         {err && <div className="errbox">{err}</div>}
@@ -169,13 +169,20 @@ export function FilterPage() {
         </details>
         <details className="fold" open={!!design}>
           <summary>Coefficients (second-order sections)</summary>
-          {design ? <div className="listing"><table>
-            <thead><tr><th>#</th><th>b0..b2</th><th>a0..a2</th></tr></thead>
-            <tbody>{design.sos.map((s, i) => (
-              <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
-                <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
-            ))}</tbody>
-          </table></div> : <p className="dim">Design a filter first.</p>}
+          {design ? <>
+            <div className="listing"><table>
+              <thead><tr><th>#</th><th>b0..b2 (numerator — zeros)</th><th>a0..a2 (denominator — poles)</th></tr></thead>
+              <tbody>{design.sos.map((s, i) => (
+                <tr key={i}><td>{i}</td><td>{s.slice(0, 3).map(v => v.toPrecision(4)).join(', ')}</td>
+                  <td>{s.slice(3, 6).map(v => v.toPrecision(4)).join(', ')}</td></tr>
+              ))}</tbody>
+            </table></div>
+            <p className="note">Each second-order section realises H(z) = (b0 + b1·z⁻¹ + b2·z⁻²) /
+            (a0 + a1·z⁻¹ + a2·z⁻²) — the b coefficients place the zeros (they shape the stopband),
+            the a coefficients place the poles (they set the resonance and stability). The
+            cascade of sections is the complete filter; stability was checked from the poles
+            above.</p>
+          </> : <p className="dim">Design a filter first.</p>}
         </details>
       </div>
 
@@ -214,9 +221,10 @@ export function FilterPage() {
             ? <>
               <LineChart series={[{ name: '|H|', color: '#0ca678', points: applied.resp_db }]} xLabel="Hz" yLabel="dB" />
               <p className="dim" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
-                The filter's own transfer function: how much each frequency is passed (0 dB =
-                unchanged, −20 dB = kept at 10%). Read the cutoff as the knee where the curve
-                starts falling.
+                The filter's own transfer function, <b>calculated from the designed coefficients</b>
+                (theoretical response): how much each frequency is passed (0 dB = unchanged,
+                −20 dB = kept at 10%). Read the cutoff as the knee where the curve starts
+                falling. The FFT chart beside it is <b>measured</b> on the actual filtered output.
               </p>
             </>
             : <p className="dim">Apply a filter to see its frequency response.</p>}

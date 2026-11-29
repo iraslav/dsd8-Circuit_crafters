@@ -1,15 +1,9 @@
-import React, { useState } from 'react'
-import { decode, hex, type SimResult } from '../api'
+import React, { useMemo, useState } from 'react'
+import { archStateAt, decode, hex, type SimResult } from '../api'
 import { BarChart } from '../charts'
-import { CycleToolbar, type NavMode } from '../CycleToolbar'
+import { CycleToolbar, type CycleNav } from '../CycleToolbar'
 
-type Props = {
-  sim: SimResult; idx: number; flagsNow: string; regsAfter: number[]
-  setIdx?: (i: number) => void
-  playing?: boolean; setPlaying?: (b: boolean) => void
-  speed?: number; setSpeed?: (n: number) => void
-  mode?: NavMode; setMode?: (m: NavMode) => void
-}
+type Props = { sim: SimResult; nav: CycleNav }
 
 // per-component detail text for the clickable architecture diagram
 function moduleDetail(sim: SimResult, idx: number, flagsNow: string, regsAfter: number[], id: string): { name: string; desc: string; rows: [string, string][] } {
@@ -101,18 +95,20 @@ function wdataOf(sim: SimResult, idx: number): number {
 // Architecture — cycle-aware block diagram with a navigation toolbar. A
 // component or bus carries the accent outline ONLY when it is genuinely
 // active in the displayed cycle; nothing is highlighted while halted.
-export function ArchitecturePage({ sim, idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode, flagsNow, regsAfter }: Props) {
+export function ArchitecturePage({ sim, nav }: Props) {
+  const { idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode } = nav
   const c = sim.cycles[idx]
   const d = decode(c.ir)
   const isAlu = d.op >= 4 && d.op <= 11
   const running = !c.halted
   const act: Record<string, boolean> = running ? {
     pc: c.pc_en, imem: true, decoder: true,
-    rf: c.rf_we, ctrl: true, flags: c.flags_we,
+    rf: c.rf_we_q, ctrl: true, flags: c.flags_we,
     alu: isAlu, dmem: c.mem_we, iobus: c.io_rd || c.io_wr,
-    periph: c.io_rd || c.io_wr, wb: c.rf_we,
+    periph: c.io_rd || c.io_wr, wb: c.rf_we_q,
   } : {}
   const [sel, setSel] = useState<string | null>(null)
+  const { flags: flagsNow, regs: regsAfter } = useMemo(() => archStateAt(sim, c.cyc), [sim, c.cyc])
   const detail = sel ? moduleDetail(sim, idx, flagsNow, regsAfter, sel) : null
   const box = (id: string, x: number, y: number, w: number, h: number, title: string, value: string) => {
     const isActive = !!act[id]
@@ -132,7 +128,7 @@ export function ArchitecturePage({ sim, idx, setIdx, playing, setPlaying, speed,
   }
   const arrow = (id: string, dAttr: string, label: string, lx: number, ly: number, active?: boolean) => (
     <g key={id}>
-      <path d={dAttr} fill="none"
+      <path d={dAttr} fill="none" className={active ? 'flow' : undefined}
         stroke={active ? '#0b7285' : '#9db0c0'} strokeWidth={active ? 2 : 1.1}
         markerEnd="url(#arw)" />
       <text x={lx} y={ly} fill={active ? '#0b7285' : '#98a2b3'} fontSize="9" textAnchor="middle">{label}</text>
@@ -181,6 +177,8 @@ export function ArchitecturePage({ sim, idx, setIdx, playing, setPlaying, speed,
             <h3>{detail.name}</h3>
             <p className="dim" style={{ margin: '0 0 8px', fontSize: 13 }}>{detail.desc}</p>
             <table><tbody>
+              <tr key="active"><td className="plain" style={{ width: 220 }}>active this cycle</td>
+                <td style={{ fontWeight: 600 }}>{act[sel!] ? 'YES — driving state or the bus in this cycle' : 'no — idle in this cycle'}</td></tr>
               {detail.rows.map(([k, v]) => <tr key={k}><td className="plain" style={{ width: 220 }}>{k}</td><td>{v}</td></tr>)}
             </tbody></table>
         </div>
@@ -212,17 +210,23 @@ const MODULES: { id: string; title: string; one: string }[] = [
 // its key value in the selected cycle; clicking opens the detailed inspector
 // (what/why/inputs/outputs/communicates-with — the same data the Architecture
 // diagram shows when clicking a block).
-export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
+export function ComponentsPage({ sim, nav }: Props) {
+  const { idx, setIdx, playing, setPlaying, speed, setSpeed, mode, setMode } = nav
   const c = sim.cycles[idx]
   const d = decode(c.ir)
   const isAlu = d.op >= 4 && d.op <= 11
   const [sel, setSel] = useState<string | null>(null)
+  const { flags: flagsNow, regs: regsAfter } = useMemo(() => archStateAt(sim, c.cyc), [sim, c.cyc])
+  const act: Record<string, boolean> = !c.halted ? {
+    pc: c.pc_en, imem: true, decoder: true, rf: c.rf_we_q, ctrl: true,
+    flags: c.flags_we, alu: isAlu, dmem: c.mem_we, iobus: c.io_rd || c.io_wr,
+  } : {}
   const val = (id: string): string => {
     switch (id) {
       case 'pc': return `0x${hex(c.pc, 3)}`
       case 'imem': return hex(c.ir, 4)
       case 'decoder': return d.mn
-      case 'rf': return c.rf_we ? `→ R${d.rd}` : 'idle'
+      case 'rf': return c.rf_we_q ? `→ R${d.rd}` : 'idle'
       case 'alu': return isAlu ? `0x${hex(c.alu_res, 2)}` : 'idle'
       case 'flags': return flagsNow
       case 'ctrl': return c.halted ? 'HALTED' : c.stall ? 'WAIT' : 'RUN'
@@ -233,8 +237,14 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
   }
   const detail = sel ? moduleDetail(sim, idx, flagsNow, regsAfter, sel) : null
   return (
-    <div className="panel">
-      <h3>Components — cycle {c.cyc} · click a module to inspect it</h3>
+    <>
+      <div className="panel">
+        <h3>Components</h3>
+        <CycleToolbar idx={idx} total={sim.cycles.length} setIdx={setIdx}
+          playing={playing} setPlaying={setPlaying} speed={speed} setSpeed={setSpeed}
+          mode={mode} setMode={setMode}
+          fsm={c.fsm} instr={d.text} pc={c.pc} retireCycs={sim.retires.map(r => r.cyc)} />
+        <h3 style={{ marginTop: 10 }}>Modules — cycle {c.cyc} · click a module to inspect it</h3>
       <p className="dim" style={{ margin: '0 0 10px', fontSize: 13 }}>
         The nine RTL modules of the DSD-8. Every value comes from the same simulation run as the
         Architecture and Execution pages; the large value on each card is that module's key
@@ -257,8 +267,13 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
           <h3>{detail.name}</h3>
           <p className="dim" style={{ margin: '0 0 8px', fontSize: 13 }}>{detail.desc}</p>
           <table><tbody>
+            <tr key="active"><td className="plain" style={{ width: 220 }}>active this cycle</td>
+              <td style={{ fontWeight: 600 }}>{act[sel!] ? 'YES — driving state or the bus in this cycle' : 'no — idle in this cycle'}</td></tr>
             {detail.rows.map(([k, v]) => <tr key={k}><td className="plain" style={{ width: 220 }}>{k}</td><td>{v}</td></tr>)}
           </tbody></table>
+          <p className="note">Rows showing registers, addresses and signal values are <b>live
+          simulation data</b> sampled from cycle {c.cyc} of the real run; the inputs / outputs /
+          communicates-with rows are static module documentation.</p>
         </div>
       ) : (
         <p className="note">Select a module above to see what it does, why it is needed, its
@@ -266,6 +281,7 @@ export function ComponentsPage({ sim, idx, flagsNow, regsAfter }: Props) {
         The <b>Architecture</b> page shows the same modules wired together as a block diagram.</p>
       )}
     </div>
+    </>
   )
 }
 
