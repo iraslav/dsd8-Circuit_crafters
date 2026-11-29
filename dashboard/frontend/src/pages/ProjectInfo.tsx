@@ -172,7 +172,7 @@ export function ProjectInfoPage() {
             <tr><td className="plain">doc/conformance_report.txt</td><td className="plain">saved conformance runner output</td></tr>
             <tr><td className="plain">doc/evaluation_checklist.md</td><td className="plain">step-by-step live demonstration script</td></tr>
             <tr><td className="plain">doc/demo_video_script.md · doc/oral_defence_prep.md</td><td className="plain">video plan and defence preparation</td></tr>
-            <tr><td className="plain">report/index.html</td><td className="plain">the instructor's web-page report (17 topics)</td></tr>
+            <tr><td className="plain">report/index.html</td><td className="plain">the instructor's web-page report (18 topics, incl. how to run everything)</td></tr>
             <tr><td className="plain">doc/progress_log.md</td><td className="plain">verification runs, requirement matrix, decision log</td></tr>
           </tbody>
         </table>

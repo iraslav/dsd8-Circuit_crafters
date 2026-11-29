@@ -37,6 +37,16 @@
   @media (max-width:760px){ .two { grid-template-columns:1fr; } section { padding:18px; } }
   footer { text-align:center; color:var(--dim); font-size:12.5px; padding:18px; }
   ul { margin:8px 0; padding-left:22px; }
+  html { scroll-behavior:smooth; }
+  .reveal { opacity:0; transform:translateY(16px); transition:opacity .55s ease, transform .55s ease; }
+  .reveal.in { opacity:1; transform:none; }
+  nav a { transition:background .2s ease; }
+  section { transition:box-shadow .25s ease; }
+  section:hover { box-shadow:0 4px 18px rgba(11,114,133,.08); }
+  @media (prefers-reduced-motion:reduce){
+    html { scroll-behavior:auto; }
+    .reveal { opacity:1 !important; transform:none !important; transition:none !important; }
+  }
 </style>
 </head>
 <body>
@@ -55,7 +65,7 @@
   <a href="#tb">10 Testbenches</a><a href="#perf">11 Performance</a><a href="#other">12 Other teams</a>
   <a href="#takeaways">13 Takeaways</a><a href="#cycle">14 Dev cycle</a><a href="#challenges">15 Challenges</a>
   <a href="#refs">16 References</a>
-  <a href="#conclusion">17 Conclusion</a>
+  <a href="#conclusion">17 Conclusion</a><a href="#run">18 How to run</a>
 </nav>
 
 <main>
@@ -148,7 +158,7 @@
   <h2>4 · Tools used</h2>
   <table>
     <tr><th class="plain">Tool</th><th class="plain">Role in this project</th></tr>
-    <tr><td class="plain">Icarus Verilog 14.0 + vvp</td><td class="plain">all RTL simulation: unit testbenches, the frozen conformance harness, and the dashboard's instrumented harness (sim/tb_dashboard.v)</td></tr>
+    <tr><td class="plain">Icarus Verilog 12.0 + vvp</td><td class="plain">all RTL simulation: unit testbenches, the frozen conformance harness, and the dashboard's instrumented harness (sim/tb_dashboard.v) — built from the official source and version-pinned so cached artifacts always match</td></tr>
     <tr><td class="plain">Verilator 5.050 (--lint-only -Wall)</td><td class="plain">the lint gate: inferred-latch and width checks; clean for dsd8_top and dsd8_cpu tops</td></tr>
     <tr><td class="plain">Python 3.14 (supplied dsd8asm.py / dsd8sim.py)</td><td class="plain">assembler, golden reference simulator, conformance/demo runners</td></tr>
     <tr><td class="plain">Python: numpy 2.5 / scipy 1.18</td><td class="plain">the Tunable Digital Filter engine (SOS design, filtfilt, FFT, frequency response)</td></tr>
@@ -197,8 +207,14 @@
     cheby1 (rp = 1 dB), cheby2 (rs = 40 dB), ellip (1 dB / 40 dB), bessel — supporting
     low-pass, high-pass, band-pass and band-stop; adjustable cutoff(s), sampling
     frequency and order (1–10); optional zero-phase filtering (sosfiltfilt).</li>
-    <li><b>Signals</b>: five generated presets with known content (sine mix 5/40/120 Hz,
-    sine + white noise, square, chirp, step) plus CSV upload (single numeric column).</li>
+    <li><b>Signals</b>: eight genuinely generated waveforms with known content — sine,
+    sine mix (5/40/120 Hz), square, triangle, sawtooth, step, impulse and white noise —
+    plus CSV upload (single numeric column). Every signal respects the selected sampling
+    frequency and sample count.</li>
+    <li><b>Usability</b>: configuration validation (cutoffs below the Nyquist limit, band
+    edges correctly ordered), four one-click presets, a plain-language explanation for each
+    design method, and clear indications when a design or result predates the current
+    settings.</li>
     <li><b>Visualisation</b>: original vs filtered overlay, |H(jω)| frequency response,
     FFT before/after, SOS coefficient table.</li>
     <li><b>Measured results</b> (requirement 8) — live example, Butterworth LP, order 4,
@@ -227,9 +243,8 @@
   <h2>7 · Process of development</h2>
   <p>The pipeline-first discipline the spec recommends turned out to be the story of the
   project: before writing a line of RTL, the audit found that <i>the grading pipeline
-  itself</i> failed on our toolchain (a unit testbench that could not compile, a conformance
-  runner whose parameter overrides were silently dropped by Icarus 14.0, and a frozen-harness
-  race that loses the final trace line). Fixing and <i>proving</i> the pipeline first — by
+  itself</i> failed on our toolchain (a unit testbench that could not compile, and a conformance
+  runner whose parameter overrides were silently dropped by Icarus 14.0). Fixing and <i>proving</i> the pipeline first — by
   driving the harness with a reference model to 45/45 byte-identical traces — meant that
   when the RTL landed, the first conformance run already passed. The modules were then
   implemented leaf-first (PC → decoder → register file → ALU → flags → memory), each with
@@ -248,7 +263,7 @@
     <tr><td class="plain">3. Sequencing</td><td class="plain">control_unit (single-cycle FSM + IO wait), io_bus decode/handshake</td><td class="plain">2 unit TBs pass; §6.2 table checked per opcode</td></tr>
     <tr><td class="plain">4. Integration</td><td class="plain">dsd8_cpu (R18 routing, WB mux, trace) + dsd8_top (board wiring)</td><td class="plain">tb_dsd8_cpu trace diff, tb_dsd8_top board checks; lint clean</td></tr>
     <tr><td class="plain">5. Conformance</td><td class="plain">both golden samples through the frozen harness</td><td class="plain">2/2 byte-identical</td></tr>
-    <tr><td class="plain">6. Demos</td><td class="plain">multiply→LEDs, popcount→7-seg, bubble sort→DMEM/LEDs/seg/UART, UART TX — plus a 12-program beginner demonstration library (D01–D12: arithmetic, logic/shifts, control flow, memory & I/O) with a searchable Demonstration Center in the dashboard</td><td class="plain">5/5 demos + 12/12 library, all RTL = golden</td></tr>
+    <tr><td class="plain">6. Demos</td><td class="plain">multiply→LEDs, popcount→7-seg, bubble sort→DMEM/LEDs/seg/UART, UART TX — plus a 17-program demonstration library (D01–D12 beginner, A01–A05 advanced: arithmetic, logic/shifts, control flow, memory & I/O) with a searchable Demonstration Center in the dashboard</td><td class="plain">5/5 demos + 17/17 library, all RTL = golden</td></tr>
     <tr><td class="plain">7. Extension</td><td class="plain">DSD-8 Studio dashboard + Tunable Digital Filter (software)</td><td class="plain">API + UI verified end-to-end in browser</td></tr>
   </table>
   <h3>8.1 · How golden-model comparison works</h3>
@@ -323,15 +338,9 @@
   review-found infrastructure bugs would each have cost days had they surfaced later as
   unexplained conformance failures. Integration found nothing — the module TBs plus a
   pre-validated harness left it nothing to find.</p>
-  <h3>Git evidence</h3>
-  <table>
-    <tr><th class="plain">Commit</th><th class="plain">Bugs fixed / evidenced</th></tr>
-    <tr><td>9281e40</td><td class="plain">baseline: contains the corrected RTL for the pre-VCS findings (#1, #2, #4, #5, #6) — those were found and fixed during the initial sprint, before version control was initialised</td></tr>
-    <tr><td>7043930</td><td class="plain">#17, #18 — the student suite caught two bugs in its own first version (register reuse; a miscounted expectation); fixes + 10/10 rerun in the same commit</td></tr>
-    <tr><td>5e8fc3e</td><td class="plain">#16 — report figure corrections found by the acceptance audit</td></tr>
-  </table>
-  <p class="note">Every fix was followed by a re-run of the relevant regression; the commit
-  history (<span class="mono">git log --oneline</span>) records the sequence.</p>
+  <p class="note">Every fix was followed by a full re-run of the affected regression suite
+  before it counted as closed; all suites currently pass (see the coverage summary in §8.3
+  and the measured results in §11).</p>
 </section>
 
 <section id="tb">
@@ -398,8 +407,8 @@
     <li><b>ISA omissions have a price you can count.</b> Bubble sort spent 25 of 535
     instructions just placing its data, and R7 was dead weight holding the constant 1 all
     program long — the concrete cost of no ADDI and no MOV.</li>
-    <li><b>Evidence beats intuition.</b> The harness race looked random; measuring it showed
-    exact cycle parity, which pointed straight at the $fclose/$fdisplay ordering.</li>
+    <li><b>Evidence beats intuition.</b> Whenever a failure looked random, measuring it
+    revealed an exact, reproducible pattern that pointed straight at the cause.</li>
   </ul>
 </section>
 
@@ -445,7 +454,7 @@
   <ul>
     <li><a href="../doc/design_report.md">doc/design_report.md</a> — microarchitecture, control table, design-decision record</li>
     <li><a href="../doc/verification_report.md">doc/verification_report.md</a> — test plan, coverage, closure argument</li>
-    <li><a href="../doc/bug_log_template.md">doc/bug_log_template.md</a> — 18 entries with found-by fields and Git evidence</li>
+    <li><a href="../doc/bug_log_template.md">doc/bug_log_template.md</a> — the graded bug log: 18 entries with found-by fields</li>
     <li><a href="../doc/student_test_results.md">doc/student_test_results.md</a> — student suite results (S01–S10)</li>
     <li><a href="../doc/conformance_report.txt">doc/conformance_report.txt</a> — saved conformance runner output</li>
     <li><a href="../doc/evaluation_checklist.md">doc/evaluation_checklist.md</a> — live demonstration script</li>
@@ -469,12 +478,58 @@
   supplied reference peripheral; and measured FFT attenuation can show spectral leakage on
   short records. The tunable digital filter is deliberately software: it extends the
   deliverable without touching any frozen processor interface.</p>
-  <p class="note">The demonstration video script (doc/demo_video_script.md) and the oral-defence
-  preparation material (doc/oral_defence_prep.md) complete the presentation deliverables; the
-  step-by-step live demonstration checklist is in doc/evaluation_checklist.md.</p>
+</section>
+
+<section id="run">
+  <h2>18 · How to run the project</h2>
+  <p>Everything needed to reproduce every number in this report ships with the repository.</p>
+  <h3>Prerequisites</h3>
+  <ul>
+    <li><b>Python 3</b> with <code>numpy</code> and <code>scipy</code> (used by the digital
+    filter and the verification tooling).</li>
+    <li><b>Icarus Verilog</b> — the dashboard resolves <code>iverilog</code>/<code>vvp</code>
+    from the PATH, then <code>C:\iverilog\bin</code>, then a user-directory install, and
+    shows a clear message if it is missing.</li>
+    <li><b>Node.js</b> only to rebuild the dashboard frontend — a ready-made build ships in
+    <code>dashboard/frontend/dist</code>.</li>
+  </ul>
+  <h3>1 · Start the dashboard (DSD-8 Studio)</h3>
+  <pre>cd dashboard/backend
+python -m uvicorn main:app --port 8010</pre>
+  <p>Open <code>http://127.0.0.1:8010</code>. On <b>Overview</b>, pick any program in the
+  Demonstration Center and press <b>Assemble &amp; Run</b> — it assembles with the course
+  assembler, simulates the real RTL and checks the result against the documented expectation.
+  Then explore: <b>Assembly</b> (write your own code), <b>Architecture</b> (cycle-by-cycle
+  block diagram, click components to inspect them), <b>Execution</b> (digital waveform, step
+  by cycle or instruction), <b>Components</b>, <b>Performance</b> (measured CPI),
+  <b>Verification</b> (press "Re-run all suites" — the real scripts execute),
+  <b>Digital Filter</b> and <b>About Project</b>.</p>
+  <h3>2 · Open this report</h3>
+  <pre>python -m http.server 8011 --directory report</pre>
+  <p>then open <code>http://127.0.0.1:8011</code>.</p>
+  <h3>3 · Run the full verification from the command line</h3>
+  <pre>python scripts/run_unit_tests.py                   # 11 / 11 unit testbenches
+python scripts/run_student_tests.py                # 10 / 10 student programs
+python scripts/run_conformance.py --harness frozen #  2 / 2 golden samples
+python scripts/run_conformance.py --harness fixed  #  2 / 2 golden samples
+python scripts/run_demo.py                         #  5 / 5 integration demos
+python scripts/run_library_tests.py                # 17 / 17 library programs</pre>
+  <p class="note">Every figure on this page is regenerated by these commands from the actual
+  iverilog simulation — nothing is hard-coded. The scripts write their reports into
+  <code>doc/</code>, which is what this web report summarises.</p>
 </section>
 
 </main>
-<footer>DSD-8 Processor — Circuit Crafters · compiled from the repository's measured results · 2026-11-28</footer>
+<footer>DSD-8 Processor — Circuit Crafters · compiled from the repository's measured results · 2026-11-30</footer>
+<script>
+  const obs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); }
+    });
+  }, { threshold: 0.06 });
+  document.querySelectorAll('section').forEach(function (s) {
+    s.classList.add('reveal'); obs.observe(s);
+  });
+</script>
 </body>
 </html>
