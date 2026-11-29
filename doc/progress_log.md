@@ -274,3 +274,28 @@ was replaced by one "What is happening in this cycle?" panel: a sentence
 generated from the actual signals (e.g. "The ALU performs the ADD and
 produces the result 0x28.") plus the list of signals that changed. Cycle
 navigation stays per-page and independent; RTL/simulation untouched.
+
+## Digital Filter demonstration polish (2026-11-29)
+
+Incremental improvements to the existing Filter page (no functionality
+removed): a five-step workflow stepper (Select signal → Configure → Design →
+Apply → Evaluate) with completed/pending indicators; input validation with
+explicit errors (fs > 0, integer order 1–10, Wn below the fs/2 Nyquist
+limit, Wn1 < Wn2 for band filters) instead of silently accepting invalid
+configurations; preset buttons now carry plain-language purpose tooltips and
+a "settings now:" indicator shows which preset (or a custom configuration)
+matches the current controls; the time-domain graph gained axis labels
+(sample # / amplitude), hover readouts of both traces (via the shared
+LineChart), and a shown-range selector (all/400/200/80 samples); the
+metrics row now separates Input RMS, Output RMS and an RMS-change
+percentage explicitly labelled as whole-signal amplitude change, not noise
+removal; a generated Result Summary states what was applied, what signal
+was processed, the measured RMS change and whether the measured FFT peak
+attenuation matches the intended filter behaviour (with an honest partial/
+insufficient-evidence fallback); passband/stopband/cutoff and FFT-bin
+explanations added to the response charts; new actions: Reset configuration,
+Download signal CSV (original + filtered samples), Download coefficients
+CSV (SOS b/a rows). Hover tooltips reuse the existing LineChart component.
+Browser-tested: stepper, both validation errors, all four presets, verdict
+text, hover values, reset. Regression: 11/11 unit · 10/10 student · 2/2
+conformance (frozen) · 2/2 (fixed) · 5/5 demos · 17/17 library.
