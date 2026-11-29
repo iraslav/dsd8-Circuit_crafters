@@ -88,6 +88,12 @@ export interface FilterApply {
   filtfilt: boolean; n_samples: number
 }
 export interface Signal { name: string; fs: number; x: number[]; t: number[]; components_hz: number[] }
+export interface LibraryEntry {
+  id: string; file: string; title: string; category: string
+  difficulty: string; explanation: string; expected: string
+  expected_leds?: string; expected_uart?: number[]; source: string
+}
+export interface LibraryCatalog { beginner: LibraryEntry[]; advanced: LibraryEntry[] }
 
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, {
@@ -102,6 +108,7 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 export const api = {
   health: (): Promise<{ ok: boolean }> => fetch('/api/health').then(r => r.json()),
   programs: (): Promise<{ name: string; tag: string }[]> => fetch('/api/programs').then(r => r.json()),
+  library: (): Promise<LibraryCatalog> => fetch('/api/library').then(r => r.json()),
   assemble: (source: string): Promise<AssembleResult> => post('/api/assemble', { source }),
   load: (name?: string, source?: string): Promise<LoadResult> => post('/api/load', { name, source }),
   sim: (cycles: number): Promise<SimResult> => post('/api/sim', { cycles }),
