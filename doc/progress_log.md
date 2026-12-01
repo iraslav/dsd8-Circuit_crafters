@@ -72,9 +72,9 @@ PDF. Requirements quoted in the repo itself:
 | Req | Meaning (from repo comments) | Where implemented | Evidence |
 |---|---|---|---|
 | R4 | imem read-only, combinational read OK | rtl/instr_memory.v (unmodified template) | lint; conformance |
-| R6/R7 | synchronous active-low reset; PC=0, regs=0, flags=0 | prog_counter/register_file/flags_reg/control_unit | unit TBs |
-| R14 | RF read-during-write returns OLD value | rtl/register_file.v | tb_register_file.v |
-| R15 | ALU op input = instruction opcode directly | rtl/alu.v | tb_alu.v |
+| R6/R7 | synchronous active-low reset; PC=0, regs=0, flags=0 | rtl/prog_counter.v, tb/register_file.v, tb/flags_reg.v, rtl/control_unit.v | unit TBs |
+| R14 | RF read-during-write returns OLD value | tb/register_file.v | tb_register_file.v |
+| R15 | ALU op input = instruction opcode directly | tb/alu.v | tb_alu.v |
 | R16 | all 256 dmem bytes read 0x00 when never written | rtl/data_memory.v (initial zero-fill) | tb_data_memory.v |
 | R19-R21 | io decode, stable request during wait, never hangs | rtl/io_bus.v + control_unit commit gating | tb_io_bus.v, tb_dsd8_cpu.v |
 | R22 | retire exactly once per instruction, program order | control_unit/dsd8_cpu trace outputs | conformance trace diff |
@@ -125,7 +125,7 @@ PDF. Requirements quoted in the repo itself:
 
 - `make` is NOT installed; run the scripts directly:
   `python scripts/run_unit_tests.py`, `python scripts/run_conformance.py`,
-  `verilator --lint-only -Wall --top-module dsd8_top rtl/*.v`
+  `verilator --lint-only -Wall --top-module dsd8_top rtl/*.v tb/alu.v tb/flags_reg.v tb/register_file.v`
 - `python3` resolves to the broken WindowsApps stub; use
   `C:/Python314/python.exe` (i.e. `python` works, `python3` does not).
 - iverilog 14.0 at `C:\iverilog`, Verilator 5.050 via the msys2 shim.

@@ -23,6 +23,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RTL = REPO_ROOT / "rtl"
 SIM = REPO_ROOT / "sim"
 TB_DIR = REPO_ROOT / "tb"
+TB_MODULES = [TB_DIR / name for name in ("alu.v", "flags_reg.v", "register_file.v")]
 BUILD_DIR = REPO_ROOT / "build" / "unit"
 
 
@@ -44,7 +45,8 @@ def main():
             print("Install Icarus Verilog first, e.g.: sudo apt-get install iverilog", file=sys.stderr)
             sys.exit(3)
 
-    rtl_sources = [str(p) for p in sorted(RTL.glob("*.v"))]
+    processor_sources = [str(p) for p in sorted(RTL.glob("*.v"))]
+    processor_sources.extend(str(p) for p in TB_MODULES)
     # sim/peripherals.v is included too: integration testbenches (e.g.
     # tb_dsd8_cpu) instantiate the reference peripheral models, and the
     # extra unused module definitions are harmless to every other tb.
@@ -54,7 +56,7 @@ def main():
     results = []
     for tb_path in tb_files:
         sim_bin = BUILD_DIR / (tb_path.stem + ".vvp")
-        compile_cmd = ["iverilog", "-g2005", "-o", str(sim_bin)] + rtl_sources + sim_sources + [str(tb_path)]
+        compile_cmd = ["iverilog", "-g2005", "-o", str(sim_bin)] + processor_sources + sim_sources + [str(tb_path)]
         r = run(compile_cmd)
         if r.returncode != 0:
             results.append((tb_path.name, "ERROR", f"compile failed:\n{r.stdout}{r.stderr}"))

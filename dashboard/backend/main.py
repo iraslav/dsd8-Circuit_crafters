@@ -184,10 +184,13 @@ def verify_run():
         import simdrv as _sd
         iverilog = _sd._find_tool("iverilog")
         rtl = sorted((REPO / "rtl").glob("*.v"))
+        datapath = [REPO / "tb" / name for name in
+                    ("alu.v", "flags_reg.v", "register_file.v")]
         lint = []
         for tname, tb in (("conformance harness (tb_dsd8_fixed)", REPO / "sim" / "tb_dsd8_fixed.v"),
                           ("dashboard harness (tb_dashboard)", REPO / "sim" / "tb_dashboard.v")):
-            r = subprocess.run([iverilog, "-g2005", "-t", "null"] + [str(s) for s in rtl] +
+            r = subprocess.run([iverilog, "-g2005", "-t", "null"] +
+                               [str(s) for s in rtl + datapath] +
                                [str(REPO / "sim" / "peripherals.v"), str(tb)],
                                cwd=str(REPO), capture_output=True, text=True, timeout=120)
             lint.append({"name": tname, "result": "PASS" if r.returncode == 0 else "FAIL",

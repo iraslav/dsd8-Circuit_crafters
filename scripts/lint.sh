@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lint.sh -- static checks on rtl/, using Verilator's lint-only mode.
+# lint.sh -- static checks on the processor RTL and datapath modules.
 #
 # This is the first CI job (Section on the CI pipeline in the deck):
 # it catches inferred latches, width mismatches and other synthesis
@@ -16,6 +16,6 @@ if ! command -v verilator >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Linting rtl/*.v with: verilator --lint-only -Wall"
-verilator --lint-only -Wall --top-module dsd8_top rtl/*.v
+echo "Linting processor RTL and datapath modules with Verilator"
+verilator --lint-only -Wall --top-module dsd8_top rtl/*.v tb/alu.v tb/flags_reg.v tb/register_file.v
 echo "lint: clean"

@@ -43,8 +43,8 @@ npm run build        # outputs to dashboard/frontend/dist (served by FastAPI)
 python scripts/run_unit_tests.py     # 11 unit testbenches (R24/R25)
 python scripts/run_conformance.py    # golden-trace conformance
 python scripts/run_demo.py           # the four integration demos
-verilator --lint-only -Wall --top-module dsd8_top rtl/*.v
-verilator --lint-only -Wall --top-module dsd8_cpu rtl/*.v
+verilator --lint-only -Wall --top-module dsd8_top rtl/*.v tb/alu.v tb/flags_reg.v tb/register_file.v
+verilator --lint-only -Wall --top-module dsd8_cpu rtl/*.v tb/alu.v tb/flags_reg.v tb/register_file.v
 ```
 
 (`make lint/test/conformance` work on Linux/CI; on this Windows machine

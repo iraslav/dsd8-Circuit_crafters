@@ -1,16 +1,15 @@
-# DSD-8 Processor -- starter repository
+# DSD-8 Processor -- Circuit Crafters project
 
-Base code for the DSD-8 Processor project (Digital System Design). This
-repository is the CI/certification and verification infrastructure the
-project needs -- it is **not** a working processor. Every module under
-`rtl/` is an unimplemented placeholder with the frozen port list from
-Section 5 and a `TODO`; writing the actual RTL is the assignment.
+Repository for the DSD-8 Processor project (Digital System Design),
+including its Verilog implementation, tests, and verification tools.
+Most processor modules are in `rtl/`; the datapath modules `alu.v`,
+`flags_reg.v`, and `register_file.v` are in `tb/` alongside their tests.
 
 ## What's here
 
 ```
-rtl/        module skeletons -- frozen ports, no behaviour yet (yours to write)
-tb/         tb_dsd8.v (the supplied conformance harness, do not edit)
+rtl/        processor modules
+tb/         datapath modules, unit testbenches, and supplied conformance harness
             + tb_alu_example.v (a worked example of a self-checking testbench)
 sim/        instructor-supplied reference peripheral models (UART, timer, SLOW_ECHO)
 tools/      dsd8asm.py (assembler) and dsd8sim.py (golden reference simulator)
@@ -32,12 +31,8 @@ make test                       # every tb/tb_*.v unit testbench (needs iverilog
 make conformance                # tests/conformance/*.asm end to end
 ```
 
-`make conformance` should work out of the box against the placeholder
-RTL -- it will report both sample programs as **FAIL**, because
-`dsd8_cpu`'s `retire` output is tied low in the placeholder (nothing is
-emitted). That failure, cleanly reported with a diff, is the point:
-the certification pipeline is what you are handed on day one, not
-something you build at the end.
+`make conformance` assembles each sample program, runs the RTL, and
+compares its trace with the golden reference simulator.
 
 ## The four things this template gives you that the spec describes but
 ## does not hand you the source of
