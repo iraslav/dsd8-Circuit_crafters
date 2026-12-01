@@ -7,6 +7,10 @@
 // Every other instruction -- including LD and LDI -- leaves all four
 // flags unchanged (a deliberate design decision in the spec; see the
 // "LD does not set flags" callout).
+//
+// How it works: on each rising clock edge, reset clears the flags;
+// otherwise, `flags_we` captures the ALU flags in `flags_in`. When
+// `flags_we` is low, the current flag values are retained.
 
 module flags_reg (
     input  wire       clk,

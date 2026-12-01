@@ -6,6 +6,9 @@
 // is FROZEN. `op` is the instruction opcode directly (R15) -- no
 // separate ALU-control encoding needed. ADD and SUB share a single
 // 9-bit adder (R15, §2.3.1).
+// How it works: the decoder supplies `op` and the datapath supplies `a`
+// and `b`; this module computes the result and flags as inputs change.
+// It stores no state; flags_reg captures the flags when enabled.
 //
 // Flag semantics (Section 2.3, cross-checked against tools/dsd8sim.py
 // and the independent model in tb/tb_alu_example.v):
