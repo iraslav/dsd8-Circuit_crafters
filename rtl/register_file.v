@@ -15,6 +15,10 @@
 //
 // R0 is an ordinary writable register here, not a constant-zero
 // register (spec Section 2.1).
+//
+// How it works: on each rising clock edge, reset clears all registers;
+// otherwise, an enabled write stores `wd` in `wa`. The two read outputs
+// continuously reflect the registers selected by `ra1` and `ra2`.
 
 module register_file (
     input  wire       clk,
