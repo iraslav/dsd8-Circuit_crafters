@@ -8,3 +8,5 @@ uvicorn.log
 dsd8-Circuit_crafters-main/
 dashboard/backend/dashboard.log
 tsconfig.tsbuildinfo
+WORKDONE.md
+EXPLANATION.md
