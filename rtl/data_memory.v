@@ -6,14 +6,12 @@
 //
 // R16: all 256 bytes shall clear to 0x00 by reset, so a read of a
 // never-written location returns 0x00, not X. Test T09 checks this
-// deliberately. Because this module has no reset input, the memory
-// array is initialised at time 0 (option (a) from the design notes:
-// an initial block zeroing every byte). That works in every simulator
-// and on FPGA targets whose block RAM honours an initial value, and it
-// needs no control_unit involvement -- decision (b) (256 sequenced
-// clear writes before the first fetch) was rejected because it costs
-// 256 cycles of startup and complicates the FSM for no benefit. This
-// choice is recorded in the design-decision record (Section 9.3, item 4).
+// deliberately.
+//
+// Because this module has no reset input, the array is initialized to
+// zero at simulation start. Record this choice in the design report
+// (Section 9.3, item 4) and confirm that the target FPGA honors memory
+// initialization values.
 
 module data_memory (
     input  wire       clk,
@@ -26,7 +24,7 @@ module data_memory (
     reg [7:0] mem [0:255];
     integer i;
 
-    initial begin : dmem_zero_init
+    initial begin
         for (i = 0; i < 256; i = i + 1) begin
             mem[i] = 8'h00;
         end

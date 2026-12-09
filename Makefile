@@ -1,6 +1,6 @@
 # Makefile -- the four commands that certify this repository.
 #
-#   make lint         verilator --lint-only on rtl/ (no inferred latches, etc.)
+#   make lint         Verilator lint on baseline and SPI top levels
 #   make test         every unit testbench under tb/ (tb_*.v except tb_dsd8.v)
 #   make conformance  the full conformance suite (tests/conformance/*.asm)
 #   make all          lint + test + conformance, in that order

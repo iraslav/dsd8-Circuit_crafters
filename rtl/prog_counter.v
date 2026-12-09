@@ -4,13 +4,12 @@
 // Spec: Section 5.3. Port list is FROZEN -- do not rename or resize it,
 // or the testbench harness in Section 8.3 will not bind to your design.
 //
-// Implemented behaviour (Section 2.5, R6-R7):
+// What is required (Section 2.5, R6-R7):
 //   - reset is synchronous and active-low; on reset, pc = 0x000
 //   - when pc_en is high: pc <= pc_load ? branch_addr : pc + 1
-//   - the increment wraps within the 9-bit address range (9'h1FF + 1 = 0x000)
-//   - when pc_en is low, pc holds its value (this is how HLT freezes it,
-//     and how an I/O stall stretches a cycle: control_unit drops pc_en)
-
+//   - the increment wraps within the 9-bit address range
+//   - when pc_en is low, pc holds its value (this is how HLT freezes it)
+//
 module prog_counter (
     input  wire       clk,
     input  wire       rst_n,
@@ -24,9 +23,13 @@ module prog_counter (
         if (!rst_n) begin
             pc <= 9'h000;
         end else if (pc_en) begin
-            // pc_load only ever selects between branch_addr and pc+1, so the
-            // wrap is the natural 9-bit overflow -- no extra logic needed.
-            pc <= pc_load ? branch_addr : (pc + 9'h001);
+            if (pc_load) begin
+                pc <= branch_addr;
+            end else begin
+                pc <= pc + 9'd1;
+            end
+        end else begin
+            pc <= pc;
         end
     end
 

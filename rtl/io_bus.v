@@ -15,17 +15,10 @@
 // 0x3F are reserved and behave exactly per Section 7.2's table; reads
 // of an unmapped port return 0x00, writes to one are discarded, and no
 // port may ever hold io_ready low indefinitely.
-//
-// Port map implemented here (Section 7.2 standard map):
-//   0x00-0x1F board block, decoded by this module:
-//     0x00 switches (read)   0x01 buttons (read, zero-extended)
-//     0x02 LEDs (write)      0x10 seg_value (write)   0x11 seg_enable (write)
-//     other reserved board ports: read 0x00, writes discarded, never stall
-//   0x20-0xFF forwarded to sim/peripherals.v (UART / timer / SLOW_ECHO),
-//     whose ready output gates io_ready -- a peripheral stall is how
-//     IN/OUT stretch cycles in the single-cycle core.
 
-module io_bus (
+module io_bus #(
+    parameter SPI_ENABLE = 1'b0
+) (
     input  wire        clk,
     input  wire        rst_n,
 
@@ -50,42 +43,65 @@ module io_bus (
     input  wire [7:0]  periph_rdata,
     output wire        periph_rd,
     output wire        periph_wr,
-    input  wire        periph_ready
+    input  wire        periph_ready,
+
+    // ---- optional SPI master register interface ----
+    output wire [7:0]  spi_port,
+    output wire [7:0]  spi_wdata,
+    output wire        spi_rd,
+    output wire        spi_wr,
+    input  wire [7:0]  spi_rdata,
+    input  wire        spi_ready
 );
 
-    wire is_periph = (io_port >= 8'h20);   // 0x20..0xFF goes to the peripheral block
+    wire request = io_rd | io_wr;
+    wire peripheral_read_port = (io_port == 8'h21)
+                              || (io_port == 8'h22)
+                              || (io_port == 8'h30)
+                              || (io_port == 8'h40);
+    wire peripheral_write_port = (io_port == 8'h20)
+                               || (io_port == 8'h31)
+                               || (io_port == 8'h40);
+    wire peripheral_request = (io_rd && peripheral_read_port)
+                            || (io_wr && peripheral_write_port);
+    wire spi_address = SPI_ENABLE
+                    && (io_port >= 8'h50) && (io_port <= 8'h53);
+    wire spi_request = (io_rd || io_wr) && spi_address;
 
-    // ---- read decode ----
-    assign io_rdata = (io_port == 8'h00) ? switches
-                    : (io_port == 8'h01) ? {3'b000, buttons}
-                    : is_periph          ? periph_rdata
-                    :                      8'h00;   // reserved board ports
-
-    // ---- ready / handshake ----
-    // Board block registers answer immediately. Peripheral ports inherit
-    // periph_ready from the addressed model; unmapped peripheral ports
-    // return ready=1 from sim/peripherals.v, so nothing can hang (R21).
-    assign io_ready = (io_rd | io_wr) ? (is_periph ? periph_ready : 1'b1) : 1'b1;
-
-    // ---- peripheral forwarding ----
     assign periph_port  = io_port;
     assign periph_wdata = io_wdata;
-    assign periph_rd    = io_rd & is_periph;
-    assign periph_wr    = io_wr & is_periph;
+    assign periph_rd    = io_rd && peripheral_read_port;
+    assign periph_wr    = io_wr && peripheral_write_port;
+    assign spi_port     = io_port;
+    assign spi_wdata    = io_wdata;
+    assign spi_rd       = io_rd && spi_address;
+    assign spi_wr       = io_wr && spi_address;
 
-    // ---- board output registers (write decode) ----
+    assign io_ready = request
+                    && (spi_request ? spi_ready
+                                    : (!peripheral_request || periph_ready));
+
+    assign io_rdata = (io_rd && io_port == 8'h00) ? switches
+                    : (io_rd && io_port == 8'h01) ? {3'b000, buttons}
+                    : (spi_rd)                    ? spi_rdata
+                    : (periph_rd)                 ? periph_rdata
+                    :                              8'h00;
+
     always @(posedge clk) begin
         if (!rst_n) begin
             leds       <= 8'h00;
             seg_value  <= 8'h00;
             seg_enable <= 8'h00;
-        end else if (io_wr && !is_periph) begin
-            case (io_port)
-                8'h02:   leds       <= io_wdata;
-                8'h10:   seg_value  <= io_wdata;
-                8'h11:   seg_enable <= io_wdata;
-                default: ;           // reserved board ports: writes discarded
-            endcase
+        end else begin
+            if (io_ready && io_wr) begin
+                case (io_port)
+                    8'h02: leds       <= io_wdata;
+                    8'h10: seg_value  <= io_wdata;
+                    8'h11: seg_enable <= io_wdata;
+                    default: begin
+                    end
+                endcase
+            end
         end
     end
 

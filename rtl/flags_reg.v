@@ -3,14 +3,9 @@
 // on it at the oral defence.
 // Spec: Section 5.8. Port list is FROZEN. Updated only by the eight
 // flag-setting instructions (Section 2.3.3): ADD, SUB, AND, OR, XOR,
-// SHL, SHR and CMP -- in this design, exactly the ALU opcodes 0x4..0xB.
-// Every other instruction -- including LD and LDI -- leaves all four
-// flags unchanged (a deliberate design decision in the spec; see the
-// "LD does not set flags" callout).
-//
-// How it works: on each rising clock edge, reset clears the flags;
-// otherwise, `flags_we` captures the ALU flags in `flags_in`. When
-// `flags_we` is low, the current flag values are retained.
+// SHL, SHR, CMP. Every other instruction -- including LD -- leaves all
+// four flags unchanged (that is a deliberate design decision in the
+// spec, not an oversight; see the "LD does not set flags" callout).
 
 module flags_reg (
     input  wire       clk,

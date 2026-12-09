@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e121a">
+  <meta name="description" content="An interactive RTL simulation tool for the DSD-8 8-bit processor and its memory-mapped SPI peripheral.">
+  <title>DSD-8 Processor — Circuit Crafters</title>
+  <link rel="stylesheet" href="/dashboard/studio.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="DSD-8 Processor home">
+      <span class="brand-mark">D8</span>
+      <span class="brand-name">DSD-8 STUDIO <b>/</b> CIRCUIT CRAFTERS</span>
+    </a>
+    <nav class="main-nav" aria-label="Page sections">
+      <a href="#architecture">Architecture</a>
+      <a href="#workbench">Workbench</a>
+      <a href="#execution">Execution</a>
+      <a href="#waveforms">Waveforms</a>
+      <a href="#spi-studio">SPI</a>
+      <a href="#verification">Verification</a>
+    </nav>
+    <div class="server-state" role="status"><i id="serverDot"></i><span id="serverStatus">CONNECTING</span></div>
+  </header>
+
+  <main id="top">
+    <section class="hero section-wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> DIGITAL SYSTEM DESIGN · RTL SIMULATION</p>
+        <h1>DSD-8 <em>Processor Studio</em></h1>
+        <p class="hero-lede">Run assembly on the 8-bit Verilog core. Inspect each CPU cycle or follow a byte all the way from an <code>OUT</code> instruction to the SPI pins and back.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#workbench">Assembly workbench <span>↘</span></a>
+          <a class="button button-secondary" href="#architecture">View architecture <span>→</span></a>
+        </div>
+        <div class="hero-proof"><span class="live-pulse"></span> Icarus Verilog simulation · No physical board connected</div>
+      </div>
+      <div class="hero-aside" aria-label="Processor specifications">
+        <div class="chip-illustration" aria-hidden="true">
+          <div class="chip-pin pin-a"></div><div class="chip-pin pin-b"></div>
+          <div class="chip-core"><span>DSD</span><strong>8</strong><small>PROCESSOR</small></div>
+          <div class="chip-caption">MULTI-CYCLE · 8-BIT</div>
+        </div>
+        <div class="spec-strip">
+          <div><strong>16</strong><span>OPCODES</span></div>
+          <div><strong>8</strong><span>REGISTERS</span></div>
+          <div><strong>512×16</strong><span>INSTRUCTION</span></div>
+          <div><strong>256×8</strong><span>DATA MEMORY</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-section section-wrap" id="architecture">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / SYSTEM MAP</p><h2>Processor <em>architecture</em></h2></div>
+        <p class="section-intro">Select a block to highlight its connections. The diagram shows the main paths, not every RTL signal.</p>
+      </div>
+      <div class="architecture-shell">
+        <div class="arch-diagram-header">
+          <span class="micro-label">SYSTEM OVERVIEW</span>
+          <div class="arch-key" aria-label="Diagram legend"><span>Data</span><span>Control</span><span>I/O</span></div>
+        </div>
+        <div class="architecture-canvas" role="region" aria-label="Scrollable processor diagram" tabindex="0">
+          <svg class="architecture-svg" viewBox="0 0 1008 514" role="group" aria-labelledby="diagramTitle diagramDesc">
+            <title id="diagramTitle">DSD-8 processor block diagram</title>
+            <desc id="diagramDesc">The program counter addresses instruction memory. The decoder sends register fields to the register file and the operation to the control unit. Registers supply ALU operands and can receive ALU results. The control unit uses the flags for branches. Data moves between the register file, memory, and I/O through the CPU datapath. The I/O bus routes requests to standard peripherals or the SPI master. Arrows show major paths, not individual RTL wires.</desc>
+            <defs>
+              <marker id="arrow-data" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto-start-reverse"><path d="M0 0 7 3.5 0 7Z" fill="#85b8fb"/></marker>
+              <marker id="arrow-ctrl" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto-start-reverse"><path d="M0 0 7 3.5 0 7Z" fill="#b8a7f2"/></marker>
+              <marker id="arrow-io" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto-start-reverse"><path d="M0 0 7 3.5 0 7Z" fill="#7bd8c9"/></marker>
+            </defs>
+            <rect class="arch-board" x="15" y="14" width="978" height="486" rx="16"/>
+            <g class="arch-links" aria-hidden="true">
+              <g data-connects="control pc">
+                <path class="arch-control-link" d="M889 80V43Q889 36 882 36H126Q119 36 119 43V80" marker-end="url(#arrow-ctrl)"/>
+                <text x="500" y="29">PC enable / load</text>
+              </g>
+              <g data-connects="decoder pc">
+                <path class="arch-data-link" d="M637 80V67Q637 60 630 60H165Q158 60 158 67V80" marker-end="url(#arrow-data)"/>
+                <text x="398" y="53">branch / jump target</text>
+              </g>
+              <g data-connects="pc imem">
+                <path class="arch-data-link" d="M204 114H286" marker-end="url(#arrow-data)"/>
+                <text x="245" y="104">address</text>
+              </g>
+              <g data-connects="imem decoder">
+                <path class="arch-data-link" d="M466 114H548" marker-end="url(#arrow-data)"/>
+                <text x="507" y="104">instruction</text>
+              </g>
+              <g data-connects="decoder control">
+                <path class="arch-control-link" d="M726 114H812" marker-end="url(#arrow-ctrl)"/>
+                <text x="769" y="104">op / cond</text>
+              </g>
+
+              <g data-connects="decoder registers">
+                <path class="arch-data-link" d="M637 148V176Q637 184 629 184H384Q376 184 376 192V224" marker-end="url(#arrow-data)"/>
+                <text x="506" y="174">register fields</text>
+              </g>
+              <g data-connects="registers alu">
+                <path class="arch-data-link" d="M466 247H548" marker-end="url(#arrow-data)"/>
+                <text x="507" y="237">operands</text>
+                <path class="arch-data-link" d="M548 269H466" marker-end="url(#arrow-data)"/>
+                <text x="507" y="285">result</text>
+              </g>
+              <g data-connects="alu flags">
+                <path class="arch-data-link" d="M726 258H812" marker-end="url(#arrow-data)"/>
+                <text x="769" y="248">ALU flags</text>
+              </g>
+              <g data-connects="flags control">
+                <path class="arch-control-link" d="M889 224V148" marker-end="url(#arrow-ctrl)"/>
+                <text class="arch-label-start" x="900" y="190">Z N C V</text>
+              </g>
+
+              <g data-connects="registers dmem">
+                <path class="arch-data-link" d="M327 292V383Q327 394 316 394H204" marker-start="url(#arrow-data)" marker-end="url(#arrow-data)"/>
+                <text x="265" y="383">load / store</text>
+              </g>
+              <g data-connects="registers iobus">
+                <path class="arch-io-link" d="M425 292V383Q425 394 436 394H548" marker-start="url(#arrow-io)" marker-end="url(#arrow-io)"/>
+                <text x="492" y="383">IN / OUT data</text>
+              </g>
+              <g data-connects="control iobus">
+                <path class="arch-control-link" d="M966 114H978V306Q978 316 968 316H672Q662 316 662 326V360" marker-start="url(#arrow-ctrl)" marker-end="url(#arrow-ctrl)"/>
+                <text x="780" y="308">request / ready</text>
+              </g>
+              <g data-connects="iobus peripherals">
+                <path class="arch-io-link" d="M726 380H749Q769 380 769 366Q769 352 789 352H812" marker-start="url(#arrow-io)" marker-end="url(#arrow-io)"/>
+              </g>
+              <g data-connects="iobus spi">
+                <path class="arch-io-link" d="M726 408H749Q769 408 769 430Q769 452 789 452H812" marker-start="url(#arrow-io)" marker-end="url(#arrow-io)"/>
+              </g>
+            </g>
+            <g class="arch-node" data-component="pc" tabindex="0" role="button" aria-pressed="true" aria-label="Program counter" transform="translate(36 80)">
+              <rect width="168" height="68" rx="9"/><text class="arch-title" x="14" y="29">Program counter</text><text class="arch-subtitle" x="14" y="49">9-bit address</text>
+            </g>
+            <g class="arch-node arch-memory" data-component="imem" tabindex="0" role="button" aria-pressed="false" aria-label="Instruction memory" transform="translate(286 80)">
+              <rect width="180" height="68" rx="9"/><text class="arch-title" x="14" y="29">Instruction memory</text><text class="arch-subtitle" x="14" y="49">512 × 16 · ROM</text>
+            </g>
+            <g class="arch-node" data-component="decoder" tabindex="0" role="button" aria-pressed="false" aria-label="Instruction decoder" transform="translate(548 80)">
+              <rect width="178" height="68" rx="9"/><text class="arch-title" x="14" y="29">Instruction decoder</text><text class="arch-subtitle" x="14" y="49">Opcode + fields</text>
+            </g>
+            <g class="arch-node arch-control" data-component="control" tabindex="0" role="button" aria-pressed="false" aria-label="Control unit" transform="translate(812 80)">
+              <rect width="154" height="68" rx="9"/><text class="arch-title" x="14" y="29">Control unit</text><text class="arch-subtitle" x="14" y="49">Fetch · execute · halt</text>
+            </g>
+            <g class="arch-node" data-component="registers" tabindex="0" role="button" aria-pressed="false" aria-label="Register file" transform="translate(286 224)">
+              <rect width="180" height="68" rx="9"/><text class="arch-title" x="14" y="29">Register file</text><text class="arch-subtitle" x="14" y="49">R0–R7 · 8-bit each</text>
+            </g>
+            <g class="arch-node" data-component="alu" tabindex="0" role="button" aria-pressed="false" aria-label="Arithmetic logic unit" transform="translate(548 224)">
+              <rect width="178" height="68" rx="9"/><text class="arch-title" x="14" y="29">ALU</text><text class="arch-subtitle" x="14" y="49">Arithmetic &amp; logic</text>
+            </g>
+            <g class="arch-node arch-control" data-component="flags" tabindex="0" role="button" aria-pressed="false" aria-label="Flags register" transform="translate(812 224)">
+              <rect width="154" height="68" rx="9"/><text class="arch-title" x="14" y="29">Flags register</text><text class="arch-subtitle" x="14" y="49">Condition flags</text>
+            </g>
+            <g class="arch-node arch-memory" data-component="dmem" tabindex="0" role="button" aria-pressed="false" aria-label="Data memory" transform="translate(36 360)">
+              <rect width="168" height="68" rx="9"/><text class="arch-title" x="14" y="29">Data memory</text><text class="arch-subtitle" x="14" y="49">256 × 8 · RAM</text>
+            </g>
+            <g class="arch-node arch-io" data-component="iobus" tabindex="0" role="button" aria-pressed="false" aria-label="I/O bus" transform="translate(548 360)">
+              <rect width="178" height="68" rx="9"/><text class="arch-title" x="14" y="29">I/O bus</text><text class="arch-subtitle" x="14" y="49">Selects a device by port</text>
+            </g>
+            <g class="arch-node arch-io" data-component="peripherals" tabindex="0" role="button" aria-pressed="false" aria-label="Board and test I/O" transform="translate(812 324)">
+              <rect width="154" height="56" rx="9"/><text class="arch-title" x="14" y="24">Board &amp; test I/O</text><text class="arch-subtitle" x="14" y="42">Standard ports</text>
+            </g>
+            <g class="arch-node arch-io arch-spi" data-component="spi" tabindex="0" role="button" aria-pressed="false" aria-label="SPI master" transform="translate(812 424)">
+              <rect width="154" height="56" rx="9"/><text class="arch-title" x="14" y="24">SPI master</text><text class="arch-subtitle" x="14" y="42">Ports 0x50–0x53</text>
+            </g>
+          </svg>
+        </div>
+        <p class="arch-scroll-hint">Scroll sideways to see the full diagram.</p>
+        <aside class="architecture-detail" id="architectureDetail" aria-live="polite">
+          <div><span class="detail-kicker">SELECTED COMPONENT</span><h3 id="componentTitle">Program counter</h3>
+          <p id="componentDescription">Holds the address of the current instruction.</p></div>
+          <div><span class="detail-kicker">KEY SIGNALS</span><div class="signal-chips" id="componentSignals"></div></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page-section section-wrap" id="workbench">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / ASSEMBLY WORKBENCH</p><h2>Assembly <em>workbench</em></h2></div>
+        <p class="section-intro">Choose a CPU or SPI example, or write your own assembly. Run RTL assembles and simulates the program in one step.</p>
+      </div>
+      <div class="workbench-toolbar">
+        <div class="select-wrap"><label for="exampleSelect">LOAD EXAMPLE</label><select id="exampleSelect"><option value="">Loading examples…</option></select></div>
+      </div>
+      <div class="workbench-grid">
+        <div class="editor-panel">
+          <div class="panel-topline"><span><i class="panel-dot"></i> SOURCE / DSD-8 ASM</span><span id="sourceCount">0 LINES</span></div>
+          <div class="source-editor-wrap">
+            <div id="sourceLineNumbers" class="source-line-numbers" aria-hidden="true"></div>
+            <textarea id="sourceEditor" spellcheck="false" wrap="off" aria-label="DSD-8 assembly source" placeholder="Load an example or write DSD-8 assembly here…"></textarea>
+          </div>
+          <div class="editor-footer">
+            <div class="editor-actions">
+              <span id="workbenchState" aria-live="polite">READY</span>
+              <button id="assembleButton" class="button button-secondary" type="button">Assemble</button>
+              <button id="runButton" class="button button-primary" type="button">Run RTL</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="runFeedback" class="feedback" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="page-section section-wrap" id="execution">
+      <div class="section-heading">
+        <div><p class="eyebrow">03 / EXECUTION TRACE</p><h2>CPU <em>cycle trace</em></h2></div>
+        <p class="section-intro">Recorded directly from the RTL testbench. Playback controls move through captured cycles; they do not emulate or alter CPU behavior.</p>
+      </div>
+      <div class="trace-toolbar">
+        <div class="playback-buttons">
+          <button id="playButton" class="icon-button play-button" type="button" aria-label="Play trace" title="Play" disabled>▶</button>
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause trace" title="Pause" disabled>Ⅱ</button>
+          <button id="stepButton" class="icon-button" type="button" aria-label="Step one cycle" title="Step one cycle" disabled>▸|</button>
+          <button id="resetButton" class="icon-button" type="button" aria-label="Reset trace position" title="Reset position" disabled>↺</button>
+        </div>
+        <div class="trace-progress"><input id="cycleSlider" type="range" min="0" max="0" value="0" aria-label="Execution cycle position" disabled><span id="cyclePosition">NO TRACE LOADED</span></div>
+        <span class="trace-badge" id="runBadge">AWAITING SIMULATION</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric"><span>CYCLE</span><strong id="cycleMetric">—</strong><small>captured clock edges</small></div>
+        <div class="metric"><span>PROGRAM COUNTER</span><strong id="pcMetric">—</strong><small id="instructionMetric">no instruction</small></div>
+        <div class="metric"><span>FSM STATE</span><strong id="stateMetric">—</strong><small id="retireMetric">0 retired</small></div>
+        <div class="metric"><span>PROCESS STATUS</span><strong id="haltMetric">IDLE</strong><small>RTL halt output</small></div>
+      </div>
+      <div class="state-grid">
+        <div class="panel state-panel">
+          <div class="panel-heading"><div><span class="eyebrow">REGISTER FILE</span><h3>Architectural state</h3></div><span class="micro-label">8 × 8-BIT</span></div>
+          <div id="registerGrid" class="register-grid"></div>
+          <div class="flags-row"><span class="micro-label">FLAGS</span><div id="flagsGrid" class="flags-grid"></div></div>
+        </div>
+        <div class="panel datapath-panel">
+          <div class="panel-heading"><div><span class="eyebrow">DATAPATH SNAPSHOT</span><h3>Current signals</h3></div></div>
+          <div class="signal-readout">
+            <div><span>ALU A</span><strong id="aluA">—</strong></div><div><span>ALU B</span><strong id="aluB">—</strong></div><div><span>RESULT</span><strong id="aluResult">—</strong></div>
+          </div>
+          <div class="io-readout">
+            <div><span>IO PORT</span><strong id="ioPort">—</strong></div><div><span>BUS DATA</span><strong id="ioData">—</strong></div><div><span>REQUEST</span><strong id="ioRequest">IDLE</strong></div><div><span>READY</span><strong id="ioReady">—</strong></div>
+          </div>
+          <div class="retirement-readout"><span>LAST RETIREMENT</span><p id="retirementDetail">Run a program to see a committed instruction.</p></div>
+        </div>
+      </div>
+      <div class="panel timeline-panel">
+        <div class="panel-heading"><div><span class="eyebrow">CYCLE TIMELINE</span><h3>Instruction flow</h3></div><span class="micro-label" id="timelineCount">0 CYCLES</span></div>
+        <div class="table-scroll timeline-table-scroll"><table class="data-table"><thead><tr><th>CYCLE</th><th>PC</th><th>STATE</th><th>INSTRUCTION</th><th>RETIRE</th><th>EVENT</th></tr></thead><tbody id="timelineBody"><tr><td colspan="6" class="empty-cell">Run a program to capture RTL cycles.</td></tr></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="page-section section-wrap" id="waveforms">
+      <div class="section-heading">
+        <div><p class="eyebrow">04 / DIGITAL WAVEFORM VIEWER</p><h2>Signal <em>waveforms</em></h2></div>
+        <p class="section-intro">Inspect transitions captured from this run’s RTL VCD. Choose available signals, then hover over the plot to read their sampled values.</p>
+      </div>
+      <div class="wave-controls">
+        <div class="wave-actions"><button id="zoomOut" class="small-control" type="button" aria-label="Zoom out">−</button><span id="zoomLabel">1×</span><button id="zoomIn" class="small-control" type="button" aria-label="Zoom in">+</button></div>
+        <label class="wave-scroll-label" for="waveScroll">TIMELINE POSITION</label><input id="waveScroll" type="range" min="0" max="100" value="0" aria-label="Waveform timeline position">
+        <span id="waveTimeScale" class="micro-label">NO VCD LOADED</span>
+        <button id="gtkWaveButton" class="button button-secondary wave-gtkwave" type="button" title="Open the current RTL VCD in GTKWave" disabled>Open in GTKWave ↗</button>
+      </div>
+      <div class="wave-presets" role="group" aria-label="Waveform signal presets">
+        <span>SIGNAL PRESETS</span>
+        <button class="wave-preset active" data-wave-preset="cpu" type="button" disabled>CPU</button>
+        <button class="wave-preset" data-wave-preset="memory" type="button" disabled>MEMORY</button>
+        <button class="wave-preset" data-wave-preset="io" type="button" disabled>I/O</button>
+        <button class="wave-preset" data-wave-preset="spi" type="button" disabled>SPI</button>
+        <button class="wave-preset" data-wave-preset="all" type="button" disabled>ALL</button>
+        <p class="wave-preset-help">Choose a group to focus the traces; checkboxes remain editable. ALL shows every captured signal. SPI shows only the physical SPI pins; use I/O to inspect the CPU/peripheral bus.</p>
+      </div>
+      <div class="wave-layout">
+        <div class="wave-signal-list" id="waveSignalList"><p class="empty-cell">Run an RTL simulation to load the VCD signal list.</p></div>
+        <div class="wave-stage"><canvas id="waveCanvas" aria-label="Digital waveforms from RTL simulation"></canvas><div class="wave-readout" id="waveReadout">Select signals and move over the waveform to inspect values.</div></div>
+      </div>
+      <div class="wave-legend"><span><i class="legend-high"></i> logic high</span><span><i class="legend-low"></i> logic low</span><span><i class="legend-edge"></i> transition</span><span class="muted">Time values follow the generated VCD timescale.</span></div>
+    </section>
+
+    <section class="page-section section-wrap" id="spi-studio">
+      <div class="section-heading">
+        <div><p class="eyebrow">05 / PERIPHERAL</p><h2>SPI <em>transfer</em></h2></div>
+        <p class="section-intro">The SPI controller sends a byte and receives one from a simulated device at the same time.</p>
+      </div>
+      <div class="panel spi-settings">
+        <label for="spiRxInput">Simulated device reply</label>
+        <input id="spiRxInput" type="text" value="0x3C" maxlength="4" spellcheck="false" autocomplete="off" aria-describedby="spiInputHelp">
+        <p id="spiInputHelp">Hex or decimal byte (0–255). Used on the next RTL run.</p>
+      </div>
+      <div class="spi-overview">
+        <div class="spi-status panel">
+          <h3>Latest transfer</h3>
+          <p id="spiTransferStatus" role="status">No SPI transfer recorded yet.</p>
+          <dl class="spi-status-main">
+            <div><dt>Sent to device <small>MOSI wire</small></dt><dd id="spiTx">—</dd></div>
+            <div><dt>Reply from device <small>MISO wire</small></dt><dd id="spiRx">—</dd></div>
+            <div><dt>Read by CPU <small>SPI port <code>0x53</code></small></dt><dd id="spiReadback">—</dd></div>
+          </dl>
+          <details class="spi-technical">
+            <summary>Transfer details</summary>
+            <dl class="spi-details">
+              <div><dt>SPI clock divider <small>Port <code>0x50</code></small></dt><dd><span id="spiDivider">—</span><small id="spiClockPeriod" hidden></small></dd></div>
+              <div><dt>Last status read <small>Port <code>0x51</code></small></dt><dd id="spiStatusBits">—</dd></div>
+              <div><dt>Reply read at <small>Port <code>0x53</code></small></dt><dd id="spiReadCycle">—</dd></div>
+            </dl>
+          </details>
+        </div>
+        <div class="spi-bits-panel panel">
+          <h3>One byte, eight bits</h3>
+          <p class="spi-note" id="spiBitsHelp">Read left to right: bit 7 first, bit 0 last. The numbers across the top are positions.</p>
+          <div class="bit-lanes">
+            <table class="spi-bit-table" aria-label="Bits recorded in the latest SPI transfer" aria-describedby="spiBitsHelp">
+              <thead><tr><th scope="col">Bit position</th><th scope="col">7</th><th scope="col">6</th><th scope="col">5</th><th scope="col">4</th><th scope="col">3</th><th scope="col">2</th><th scope="col">1</th><th scope="col">0</th></tr></thead>
+              <tbody id="spiBitLanes"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-section section-wrap" id="verification">
+      <div class="section-heading">
+        <div><p class="eyebrow">06 / VERIFICATION</p><h2>Run <em>verification</em></h2></div>
+        <p class="section-intro">Run the project’s actual scripts. Results are collected from their output.</p>
+      </div>
+      <div class="verify-grid">
+        <button class="verify-runner" data-suite="unit" type="button"><span class="runner-number">01</span><span><strong>Unit tests</strong><small>All tb_*.v module checks</small></span><i>RUN ↗</i></button>
+        <button class="verify-runner" data-suite="integration" type="button"><span class="runner-number">02</span><span><strong>Integration tests</strong><small>Baseline top + SPI top</small></span><i>RUN ↗</i></button>
+        <button class="verify-runner" data-suite="spi" type="button"><span class="runner-number">03</span><span><strong>SPI tests</strong><small>Master + processor integration</small></span><i>RUN ↗</i></button>
+        <button class="verify-runner" data-suite="conformance" type="button"><span class="runner-number">04</span><span><strong>Local conformance</strong><small>Authored assembly regression</small></span><i>RUN ↗</i></button>
+        <button class="verify-runner" data-suite="lint" type="button"><span class="runner-number">05</span><span><strong>RTL lint</strong><small>Verilator · both top levels</small></span><i>RUN ↗</i></button>
+      </div>
+      <div class="verify-result panel">
+        <div class="verify-result-head"><div><span class="eyebrow">LATEST RUN</span><h3 id="verifyTitle">No verification run yet</h3></div><div id="verifySummary" class="verify-summary">—</div></div>
+        <div class="verify-classification" id="verifyClassification">Choose a suite above. Official instructor test results are not available in this checkout.</div>
+        <div class="table-scroll test-table-scroll"><table class="data-table"><thead><tr><th>TEST / CHECK</th><th>RESULT</th></tr></thead><tbody id="testResultsBody"><tr><td colspan="2" class="empty-cell">Verification output will appear here.</td></tr></tbody></table></div>
+        <details class="log-details"><summary>Show complete output log</summary><pre id="verifyLog" class="log-output">No log yet.</pre></details>
+      </div>
+    </section>
+
+    <section class="page-section section-wrap project-info" id="project">
+      <div class="section-heading">
+        <div><p class="eyebrow">07 / PROJECT NOTES</p><h2>Project <em>notes</em></h2></div>
+        <p class="section-intro">An 8-bit multi-cycle processor with its required memory-mapped SPI master add-on.</p>
+      </div>
+      <div class="project-info-grid">
+        <div><span class="detail-kicker">TECHNOLOGY</span><p>Verilog RTL · Python assembler and reference simulator · Icarus Verilog simulation · Verilator lint · Flask API · HTML/CSS/JavaScript dashboard · GTKWave VCD viewer</p></div>
+        <div><span class="detail-kicker">TEAM</span><p>Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza</p></div>
+        <div><span class="detail-kicker">SIMULATION NOTE</span><p>Execution traces, SPI frames and waveforms come from Verilog simulation. No physical FPGA is connected.</p></div>
+      </div>
+      <div class="docs-row"><span class="detail-kicker">PROJECT DOCUMENTS</span><div id="docsList" class="docs-list"></div></div>
+      <div id="docViewer" class="doc-viewer" hidden><div class="doc-viewer-head"><strong id="docTitle"></strong><button id="closeDoc" class="small-control" type="button" aria-label="Close document">×</button></div><pre id="docContent"></pre></div>
+    </section>
+  </main>
+
+  <footer class="footer"><div class="section-wrap"><span>DSD-8 PROCESSOR STUDIO</span><a href="#top">BACK TO TOP ↑</a></div></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/dashboard/studio.js" defer></script>
+</body>
+</html>

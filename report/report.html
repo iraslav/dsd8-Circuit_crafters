@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DSD-8 processor implementation, SPI extension, development, verification and reflection report.">
+  <title>DSD-8 Processor | Project Report</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17212b;
+      --muted: #526170;
+      --line: #d7e0e8;
+      --paper: #fff;
+      --wash: #f3f7fa;
+      --blue: #1768b2;
+      --blue-dark: #123d63;
+      --teal: #087e78;
+      --green: #16794b;
+      --amber: #805500;
+      --red: #9c3d43;
+      --mono: "Cascadia Code", Consolas, "Liberation Mono", monospace;
+      --sans: "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 108px; }
+    body { background: #eaf0f4; color: var(--ink); font: 15px/1.65 var(--sans); margin: 0; }
+    .reading-progress { background: var(--blue); height: 3px; left: 0; position: fixed; top: 0; transform: scaleX(0); transform-origin: left; transition: transform .12s linear; width: 100%; z-index: 50; }
+    a { color: var(--blue); }
+    .masthead { animation: masthead-in .7s ease-out both; background: radial-gradient(ellipse at 86% 12%, rgba(86, 155, 213, .24), transparent 34%), #102b43; color: #fff; padding: 38px max(24px, calc((100% - 1180px) / 2)) 34px; }
+    .masthead .kicker { color: #a9d1f6; font: 700 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+    h1 { font-size: clamp(32px, 5vw, 52px); letter-spacing: -.04em; line-height: 1.08; margin: 10px 0; }
+    .masthead p { color: #d5e4ef; margin: 8px 0 0; max-width: 820px; }
+    .masthead .meta { color: #a9d1f6; font-size: 13px; margin-top: 20px; }
+    .layout { display: block; margin: 0 auto; max-width: 1220px; padding: 0 22px; }
+    aside { align-items: center; backdrop-filter: blur(14px); background: rgba(255, 255, 255, .96); border: 1px solid var(--line); border-radius: 0 0 12px 12px; box-shadow: 0 8px 26px rgba(18, 49, 73, .1); display: flex; gap: 18px; margin: 0 0 25px; padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
+    aside strong { color: var(--blue-dark); flex: 0 0 auto; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    aside nav { display: flex; flex: 1; flex-wrap: wrap; gap: 5px; }
+    aside a { border: 1px solid transparent; border-radius: 99px; color: #384b5c; display: block; font-size: 11px; padding: 5px 9px; text-decoration: none; transition: background .2s, color .2s, border-color .2s, transform .2s; }
+    aside a:hover, aside a:focus-visible { background: #edf5fd; border-color: #d3e4f2; color: var(--blue-dark); transform: translateY(-1px); }
+    aside a[aria-current="location"] { background: #eaf3fb; border-color: #cfe1f2; color: var(--blue-dark); font-weight: 700; }
+    main { margin: 0 auto; max-width: 1000px; min-width: 0; }
+    section { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(26, 54, 75, .045); margin: 0 0 20px; padding: clamp(20px, 4vw, 34px); transition: box-shadow .25s, transform .25s; }
+    section:hover { box-shadow: 0 12px 34px rgba(26, 54, 75, .075); }
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .65s ease, transform .65s cubic-bezier(.2,.7,.25,1); }
+    .reveal.is-visible { opacity: 1; transform: translateY(0); }
+    @keyframes masthead-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes soft-pulse { 50% { box-shadow: 0 0 0 7px rgba(36, 132, 90, 0); } }
+    section > :last-child { margin-bottom: 0; }
+    h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.025em; line-height: 1.2; margin: 0 0 15px; }
+    h3 { font-size: 17px; line-height: 1.3; margin: 24px 0 8px; }
+    h4 { font-size: 14px; margin: 0 0 6px; }
+    p { margin: 0 0 12px; }
+    .section-no { color: var(--blue); display: block; font: 700 10px var(--mono); letter-spacing: .13em; margin-bottom: 6px; text-transform: uppercase; }
+    .lede { color: #35495a; font-size: 17px; }
+    .small, small { color: var(--muted); font-size: 12px; }
+    .callout { background: #eff7ff; border-left: 4px solid var(--blue); border-radius: 4px; color: #28445d; margin: 15px 0; padding: 12px 15px; }
+    .callout.warning { background: #fff8e9; border-color: #c28a1a; color: #634b1d; }
+    .callout.success { background: #edf8f1; border-color: #299465; color: #214f38; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    .badge { background: #edf5fd; border: 1px solid #cfe1f2; border-radius: 99px; color: #174e7f; font: 700 11px var(--mono); padding: 6px 10px; }
+    .badge.pass { background: #edf8f1; border-color: #c6e7d2; color: var(--green); }
+    .badge.pending { background: #fff7e6; border-color: #ecd7a8; color: var(--amber); }
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card { background: var(--wash); border: 1px solid var(--line); border-radius: 7px; padding: 14px; }
+    .card p:last-child { margin-bottom: 0; }
+    .stat strong { color: var(--blue-dark); display: block; font: 700 26px var(--mono); }
+    .stat span { color: var(--muted); font-size: 11px; }
+    table { border-collapse: collapse; font-size: 13px; margin: 12px 0 18px; width: 100%; }
+    th, td { border: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+    th { background: #edf3f7; color: #31475a; font-size: 11px; letter-spacing: .04em; }
+    code, pre { font-family: var(--mono); }
+    code { background: #eef2f5; border-radius: 3px; font-size: .92em; padding: 1px 4px; }
+    pre { background: #132536; border-radius: 7px; color: #e2edf6; font-size: 12px; line-height: 1.65; overflow: auto; padding: 15px; }
+    .diagram { background: #f7fafc; border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; overflow-x: auto; padding: 10px; }
+    .diagram svg { display: block; height: auto; min-width: 720px; width: 100%; }
+    .diagram figcaption { color: var(--muted); font-size: 12px; padding: 7px 8px 2px; }
+    .evidence-grid { display: grid; gap: 15px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .evidence-shot { background: #f7fafc; border: 1px solid var(--line); border-radius: 9px; margin: 0; overflow: hidden; }
+    .evidence-shot img { aspect-ratio: 16 / 10; background: #dfe8ef; display: block; object-fit: cover; object-position: top center; transition: transform .4s ease, filter .4s ease; width: 100%; }
+    .evidence-shot a { display: block; overflow: hidden; }
+    .evidence-shot a:hover img { filter: saturate(1.08); transform: scale(1.025); }
+    .evidence-shot figcaption { color: #3e5264; font-size: 12px; padding: 10px 12px 12px; }
+    .evidence-shot figcaption strong { color: var(--blue-dark); display: block; font-size: 13px; margin-bottom: 3px; }
+    .image-missing { align-items: center; aspect-ratio: 16 / 10; background: linear-gradient(135deg, #eaf1f6, #dce8f1); color: #526170; display: flex; font-size: 13px; justify-content: center; padding: 20px; text-align: center; }
+    .gantt { display: grid; font-size: 11px; grid-template-columns: 185px repeat(6, minmax(42px, 1fr)); margin: 15px 0; min-width: 580px; }
+    .gantt .cell { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); min-height: 37px; padding: 7px; }
+    .gantt .head { background: #eaf1f6; font-weight: 700; text-align: center; }
+    .gantt .task { background: #f7fafc; font-weight: 600; }
+    .bar { align-self: center; background: #397bb3; border-radius: 4px; color: white; font-size: 10px; grid-row: auto; margin: 5px 4px; padding: 4px 7px; text-align: center; z-index: 1; }
+    .bar.done { background: #28845a; }
+    .bar.pending { background: #a57918; }
+    .timeline-wrap { overflow-x: auto; }
+    .role { border-top: 3px solid #4d83b4; }
+    .role.b { border-color: #258f87; }
+    .role.c { border-color: #8a71b7; }
+    .role.shared { border-color: #b7872a; }
+    .status { font: 700 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .status.pass { color: var(--green); }
+    .status.pending { color: var(--amber); }
+    .video-plan li { margin: 5px 0; }
+    .live-pulse { animation: soft-pulse 2s infinite; border-radius: 50%; }
+    .footer { color: var(--muted); font-size: 12px; margin: 24px 0 40px; text-align: center; }
+    @media (max-width: 850px) {
+      aside { align-items: flex-start; flex-direction: column; gap: 5px; padding: 10px 12px; }
+      aside nav { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; width: 100%; }
+      aside a { flex: 0 0 auto; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 580px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .evidence-grid { grid-template-columns: 1fr; }
+      .masthead { padding-bottom: 26px; padding-top: 28px; }
+      .layout { padding: 0 12px; }
+      section { padding: 19px; }
+      table { display: block; max-width: 100%; overflow-x: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+    @media print {
+      body { background: white; font-size: 11pt; }
+      .masthead { background: white; border-bottom: 2px solid #123d63; color: var(--ink); padding: 20px 0; }
+      .masthead p, .masthead .meta, .masthead .kicker { color: #31475a; }
+      .layout { display: block; margin: 0; max-width: none; padding: 0; }
+      aside { display: none; }
+      section { break-inside: avoid; border: 0; border-top: 1px solid #aaa; border-radius: 0; margin: 0; padding: 18px 0; }
+      .diagram { break-inside: avoid; }
+      .evidence-shot { break-inside: avoid; }
+      .reveal { opacity: 1 !important; transform: none !important; }
+      a { color: inherit; text-decoration: underline; }
+      .footer { margin-bottom: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="kicker">Digital System Design · Team Project</div>
+    <h1>DSD-8 Processor<br>Implementation &amp; Verification Report</h1>
+    <p>A report on the eight-bit multi-cycle processor, its memory-mapped SPI master extension, the development process, and the evidence collected from local RTL simulation.</p>
+    <div class="meta">Team: Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza</div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <strong>Report contents</strong>
+      <nav>
+        <a href="#intro">Introduction</a>
+        <a href="#visual-evidence">Screenshots</a>
+        <a href="#team">Team &amp; delegation</a>
+        <a href="#schedule">Gantt chart</a>
+        <a href="#tools">Tools</a>
+        <a href="#requirements">Requirements</a>
+        <a href="#spi">SPI extension</a>
+        <a href="#design">System design</a>
+        <a href="#development">Development</a>
+        <a href="#bugs">Bugs resolved</a>
+        <a href="#verification">Test strategy &amp; results</a>
+        <a href="#performance">Performance</a>
+        <a href="#reflection">Reflection</a>
+        <a href="#video">Video deliverable</a>
+        <a href="#references">References</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section id="intro">
+        <span class="section-no">01 · Introduction</span>
+        <h2>Project overview</h2>
+        <p class="lede">The DSD-8 is a small Harvard-style, eight-bit processor implemented in Verilog. The project translates a frozen instruction-set and module-interface specification into a working datapath, control FSM, memories, I/O system, and verification environment.</p>
+        <p>The implementation includes an assembler and reference simulator, self-checking RTL unit benches, a 45-program locally authored conformance suite, and a browser dashboard that compiles and runs the actual RTL through Icarus Verilog. A required memory-mapped SPI master is integrated in a separate wrapper so the baseline top-level interface remains intact.</p>
+        <div class="badges">
+          <span class="badge pass">13 / 13 RTL unit benches pass</span>
+          <span class="badge pass">45 / 45 local conformance programs pass</span>
+          <span class="badge pass">12 / 12 dashboard tests pass</span>
+          <span class="badge pass">Baseline and SPI tops lint clean</span>
+          <span class="badge pending">Official instructor suite / physical FPGA not verified</span>
+        </div>
+        <div class="callout warning"><strong>Evidence boundary.</strong> These results are from the repository's local tests. The 45 conformance programs are authored from the published specification; they are not the instructor's original or official test suite. No physical FPGA run or testbench from another team was available for this report.</div>
+      </section>
+
+      <section id="visual-evidence">
+        <span class="section-no">02 · Visual evidence</span>
+        <h2>Results captured from the running web interface</h2>
+        <p>These screenshots were captured from the local DSD-8 Processor dashboard. They show the actual RTL-backed workbench, the retired instruction trace, the SPI transfer observer and the VCD-derived waveform. Select an image to open its full-size capture.</p>
+        <div class="evidence-grid">
+          <figure class="evidence-shot">
+            <a href="images/dashboard-home.png" target="_blank" rel="noopener"><img src="images/dashboard-home.png" alt="DSD-8 Processor dashboard landing page with architecture navigation and RTL-ready status" loading="lazy"></a>
+            <figcaption><strong>Processor dashboard</strong>Landing page and navigation into architecture, program execution, memory, SPI and verification.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/program-workbench.png" target="_blank" rel="noopener"><img src="images/program-workbench.png" alt="Assembly workbench after running the addition example in the Verilog RTL" loading="lazy"></a>
+            <figcaption><strong>Assembly workbench</strong>The addition demo halted after five instructions and ten captured cycles.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/processor-state-final.png" target="_blank" rel="noopener"><img src="images/processor-state-final.png" alt="Final register and datapath values after the addition demo" loading="lazy"></a>
+            <figcaption><strong>Final architectural state</strong>Final values show R0 = 7, R1 = 5, R2 = 12 and the LED I/O write.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/instruction-trace-final.png" target="_blank" rel="noopener"><img src="images/instruction-trace-final.png" alt="Ten-cycle instruction timeline showing fetch and execute for the addition example" loading="lazy"></a>
+            <figcaption><strong>Cycle-by-cycle trace</strong>Fetch and execute are visible for each instruction, with retirement on execute.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/spi-exchange.png" target="_blank" rel="noopener"><img src="images/spi-exchange.png" alt="SPI observer showing transmitted byte A6, received byte 5A and completed frame" loading="lazy"></a>
+            <figcaption><strong>SPI exchange</strong>RTL sends 0xA6, receives the configured 0x5A, observes eight bits, and releases chip select.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/spi-waveform-labeled.png" target="_blank" rel="noopener"><img src="images/spi-waveform-labeled.png" alt="SPI waveform viewer showing clock, MOSI, MISO and chip select traces with signal labels" loading="lazy"></a>
+            <figcaption><strong>SPI pin waveforms</strong>Captured clock, MOSI, MISO and active-low chip-select activity from the same run.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="team">
+        <span class="section-no">02 · Team &amp; delegation</span>
+        <h2>Team responsibilities</h2>
+        <div class="grid-3">
+          <div class="card"><h4>Khan Muhammad</h4><p>Team member. Confirm the individual module ownership / contribution before submission.</p></div>
+          <div class="card"><h4>Ali Hyder Khan</h4><p>Team member. Confirm the individual module ownership / contribution before submission.</p></div>
+          <div class="card"><h4>Mohsin Ali Raza</h4><p>Team member. Confirm the individual module ownership / contribution before submission.</p></div>
+        </div>
+        <p class="small">The kickoff materials define three role groups (A, B, C), but the checked-out project files do not map those letters to the three names above. The table therefore records the documented module split without guessing individual attribution.</p>
+        <table>
+          <thead><tr><th>Documented role</th><th>Responsibilities in the starter/project notes</th><th>Named owner</th></tr></thead>
+          <tbody>
+            <tr><td>A · Fetch</td><td><code>prog_counter</code>, <code>instr_memory</code>, <code>instr_decoder</code></td><td>Confirm A/B/C mapping with the team</td></tr>
+            <tr><td>B · Datapath</td><td><code>register_file</code>, <code>alu</code>, <code>flags_reg</code></td><td>Confirm A/B/C mapping with the team</td></tr>
+            <tr><td>C · Memory, I/O &amp; control</td><td><code>data_memory</code>, <code>control_unit</code>, <code>io_bus</code></td><td>Confirm A/B/C mapping with the team</td></tr>
+            <tr><td>Shared integration</td><td><code>dsd8_cpu</code>, <code>dsd8_top</code>, system integration, SPI wrapper, cross-module testing</td><td>All three members; individual contributions to be added</td></tr>
+          </tbody>
+        </table>
+        <div class="callout">Before final submission, replace the “confirm” notes with the actual division of work and add one or two concrete contributions per member. The local checkout contains no reliable evidence to infer that mapping.</div>
+      </section>
+
+      <section id="schedule">
+        <span class="section-no">03 · Project implementation Gantt chart</span>
+        <h2>Milestone-aligned implementation plan</h2>
+        <p>The course kickoff defines a six-week M1–M6 sequence (Weeks 11–16). The bars below show the intended dependency and the state supported by current repository artifacts—not a time-tracked history. The local workspace has no Git history or milestone tags, so exact start/finish dates cannot be reconstructed.</p>
+        <div class="timeline-wrap">
+          <div class="gantt" role="img" aria-label="Planned six-week project Gantt chart. Requirements and architecture in week 11; modules and unit tests week 12; integration week 13; conformance groups weeks 14 and 15; report and demonstration week 16.">
+            <div class="cell head">Workstream / evidence</div><div class="cell head">W11</div><div class="cell head">W12</div><div class="cell head">W13</div><div class="cell head">W14</div><div class="cell head">W15</div><div class="cell head">W16</div>
+            <div class="cell task" style="grid-row:2">Requirements &amp; microarchitecture</div><div class="bar done" style="grid-column:2 / 3; grid-row:2">M1 · documented</div>
+            <div class="cell task" style="grid-row:3">Leaf RTL modules &amp; unit benches</div><div class="bar done" style="grid-column:3 / 4; grid-row:3">M2 · present</div>
+            <div class="cell task" style="grid-row:4">Core / top-level integration</div><div class="bar done" style="grid-column:3 / 5; grid-row:4">M3 · integrated</div>
+            <div class="cell task" style="grid-row:5">Instruction regression &amp; bug fixing</div><div class="bar done" style="grid-column:4 / 6; grid-row:5">M4–M5 · 45/45 pass</div>
+            <div class="cell task" style="grid-row:6">SPI add-on &amp; demonstrations</div><div class="bar done" style="grid-column:4 / 7; grid-row:6">Six demos · tested</div>
+            <div class="cell task" style="grid-row:7">Final report, video &amp; oral defense</div><div class="bar pending" style="grid-column:7 / 8; grid-row:7">Video pending</div>
+          </div>
+        </div>
+        <p class="small">Schedule basis: course-provided kickoff milestone plan. Green indicates corresponding implementation/test artifacts exist; amber identifies deliverables that still require team action. This chart is not evidence that milestones were tagged or submitted on their original deadlines.</p>
+      </section>
+
+      <section id="tools">
+        <span class="section-no">04 · Tools &amp; workflow</span>
+        <h2>Tools used—and tools not claimed</h2>
+        <table>
+          <thead><tr><th>Tool</th><th>Purpose</th><th>Use evidenced for this project</th></tr></thead>
+          <tbody>
+            <tr><td>Visual Studio Code</td><td>Code editing, navigation, terminal workflow, and project iteration.</td><td>Development workspace for this project.</td></tr>
+            <tr><td>Icarus Verilog (<code>iverilog</code> + <code>vvp</code>)</td><td>Compile Verilog and run self-checking simulations.</td><td>Used for 13 RTL benches, 45 conformance programs, and dashboard RTL tests.</td></tr>
+            <tr><td>Verilator</td><td>Static RTL linting for structural and synthesis-related warnings.</td><td>Used with <code>--lint-only -Wall</code> on both processor top levels.</td></tr>
+            <tr><td>Python 3.14</td><td>Assembler, reference simulator, test runners, and Flask API.</td><td>Used by the regression runners and dashboard test suite.</td></tr>
+            <tr><td>Flask + HTML/CSS/JavaScript</td><td>Local browser interface for assembly editing, RTL runs, trace, memory, SPI and waveform inspection.</td><td>Dashboard API and browser assets are in the project.</td></tr>
+            <tr><td>GTKWave</td><td>Open VCD digital-signal waveforms in a dedicated waveform viewer.</td><td>Optional viewer is available in this environment; it is not required for automated pass/fail tests.</td></tr>
+            <tr><td>ModelSim / Siemens Questa</td><td>Commercial HDL simulation and debugging alternative.</td><td><strong>Not used for the results reported here.</strong> The recorded results came from Icarus Verilog.</td></tr>
+            <tr><td>EDA Playground</td><td>Browser-based HDL editing and simulation, useful for small isolated examples or sharing a minimal testbench.</td><td><strong>Not used to generate these results.</strong> The project’s local file-based suite is the reproducible validation source.</td></tr>
+          </tbody>
+        </table>
+        <div class="callout">Using a tool in a tools overview is not the same as validating with it. To claim ModelSim or EDA Playground verification, rerun a defined test there and record the simulator version, source set, inputs, and result.</div>
+      </section>
+
+      <section id="requirements">
+        <span class="section-no">05 · System design requirements</span>
+        <h2>Processor contract</h2>
+        <p>The binding course specification freezes the architectural behavior, instruction encoding, module names, and key interfaces. The implementation chooses a multi-cycle control structure and retains the baseline wrapper's required ports.</p>
+        <div class="grid-4">
+          <div class="card stat"><strong>8-bit</strong><span>DATA / REGISTER WIDTH</span></div>
+          <div class="card stat"><strong>8</strong><span>GENERAL-PURPOSE REGISTERS</span></div>
+          <div class="card stat"><strong>512 × 16</strong><span>INSTRUCTION ROM</span></div>
+          <div class="card stat"><strong>256 × 8</strong><span>DATA RAM</span></div>
+        </div>
+        <table>
+          <thead><tr><th>Requirement</th><th>Implemented behavior</th></tr></thead>
+          <tbody>
+            <tr><td>Instruction set</td><td>Sixteen 4-bit opcodes, including load-immediate, load/store, arithmetic/logical/shift operations, compare, jumps/conditional branches, memory-mapped I/O, and halt.</td></tr>
+            <tr><td>Program counter</td><td>9-bit address; supports sequential advance, hold, branch/jump load, and wrap at <code>0x1FF</code>.</td></tr>
+            <tr><td>Flags</td><td><code>Z</code>, <code>N</code>, <code>C</code>, <code>V</code>; used by conditional branches.</td></tr>
+            <tr><td>Control</td><td><code>FETCH</code>, <code>EXECUTE</code>, and <code>HALT</code> states. Instructions retire in order, once per instruction; I/O execute holds until the peripheral reports ready.</td></tr>
+            <tr><td>Memories</td><td>Combinational instruction/data reads and synchronous state updates as described by the RTL and design report. Data RAM is initialized to zero in simulation.</td></tr>
+            <tr><td>I/O</td><td>8-bit memory-mapped port address/data path with ready/valid-style wait behavior and board/peripheral decoding.</td></tr>
+            <tr><td>Verification boundary</td><td>RTL simulation and lint are complete locally; physical FPGA timing, board constraints, and target-device RAM initialization are not certified here.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="spi">
+        <span class="section-no">06 · Additional part · SPI master</span>
+        <h2>Memory-mapped, full-duplex SPI</h2>
+        <p>The required add-on is implemented in <code>rtl/spi_master.v</code> and exposed through <code>rtl/dsd8_spi_top.v</code>. It preserves the baseline <code>dsd8_top</code> interface. The SPI mode is Mode 0: SCLK idles low, data is sampled on rising edges, and bytes transmit most-significant bit first.</p>
+        <table>
+          <thead><tr><th>Port</th><th>Access</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>0x50</code></td><td>Read/write</td><td>Clock divider; reset default is zero.</td></tr>
+            <tr><td><code>0x51</code></td><td>Read</td><td>Status: bit 0 = busy; bit 1 = received byte valid.</td></tr>
+            <tr><td><code>0x52</code></td><td>Write</td><td>Transmit byte and start one eight-bit full-duplex frame.</td></tr>
+            <tr><td><code>0x53</code></td><td>Read</td><td>Read received byte; successful read clears RX-valid.</td></tr>
+          </tbody>
+        </table>
+        <p>Each SCLK half-period is <code>divider + 1</code> processor-clock cycles. The single-byte RX buffer is not a FIFO: software must poll RX-valid and consume the received byte before starting another frame. The dashboard simulates a configurable slave response; this validates protocol logic but does not replace a physical peripheral or FPGA test.</p>
+        <div class="grid-2">
+          <div class="card"><h4>Software transaction</h4><p>Optional divider write → TX write → poll status bit 1 → read RX → repeat. The CPU remains in EXECUTE while an I/O operation is not ready.</p></div>
+          <div class="card"><h4>Demonstrations</h4><p>Six programs cover one-byte exchange, a slower clock, two transfers, reply validation, three bytes, and changing the divider between frames.</p></div>
+        </div>
+      </section>
+
+      <section id="design">
+        <span class="section-no">07 · System design &amp; timing</span>
+        <h2>From instruction fetch to committed state</h2>
+        <figure class="diagram">
+          <svg viewBox="0 0 1040 310" role="img" aria-labelledby="arch-title arch-desc">
+            <title id="arch-title">DSD-8 high-level architecture</title>
+            <desc id="arch-desc">The program counter addresses instruction memory and instruction decode. Control drives the register file, ALU, flags, data memory and I/O bus. The SPI master attaches to the I/O bus and exposes serial pins.</desc>
+            <defs>
+              <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#397bb3"/></marker>
+              <marker id="arrowteal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#16847a"/></marker>
+            </defs>
+            <rect x="18" y="95" width="130" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="83" y="121" text-anchor="middle" font-weight="700">PROGRAM</text><text x="83" y="140" text-anchor="middle">COUNTER · 9-bit</text>
+            <rect x="205" y="95" width="145" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="277" y="121" text-anchor="middle" font-weight="700">INSTRUCTION</text><text x="277" y="140" text-anchor="middle">MEMORY · 512 × 16</text>
+            <rect x="410" y="95" width="140" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="480" y="121" text-anchor="middle" font-weight="700">DECODER</text><text x="480" y="140" text-anchor="middle">fields / opcode</text>
+            <rect x="650" y="24" width="160" height="55" rx="8" fill="#f1edfa" stroke="#8065ad"/><text x="730" y="48" text-anchor="middle" font-weight="700">CONTROL FSM</text><text x="730" y="66" text-anchor="middle">FETCH · EXECUTE · HALT</text>
+            <rect x="405" y="210" width="155" height="62" rx="8" fill="#edf8f1" stroke="#25845a"/><text x="482" y="235" text-anchor="middle" font-weight="700">REGISTER FILE</text><text x="482" y="254" text-anchor="middle">8 × 8 · two reads</text>
+            <rect x="650" y="117" width="145" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="722" y="143" text-anchor="middle" font-weight="700">ALU + FLAGS</text><text x="722" y="162" text-anchor="middle">Z · N · C · V</text>
+            <rect x="865" y="117" width="145" height="62" rx="8" fill="#edf8f1" stroke="#25845a"/><text x="937" y="143" text-anchor="middle" font-weight="700">DATA MEMORY</text><text x="937" y="162" text-anchor="middle">256 × 8</text>
+            <rect x="650" y="224" width="145" height="58" rx="8" fill="#e8f6f4" stroke="#16847a"/><text x="722" y="248" text-anchor="middle" font-weight="700">I/O BUS</text><text x="722" y="267" text-anchor="middle">8-bit ports / ready</text>
+            <rect x="865" y="224" width="145" height="58" rx="8" fill="#e8f6f4" stroke="#16847a"/><text x="937" y="248" text-anchor="middle" font-weight="700">SPI MASTER</text><text x="937" y="267" text-anchor="middle">MOSI · MISO · SCLK · CS_n</text>
+            <path d="M148 126H205M350 126H410M480 157V210M560 235L650 166M795 148H865M795 252H865M730 79V117M722 179V224" fill="none" stroke="#397bb3" stroke-width="2" marker-end="url(#arrow)"/>
+            <path d="M650 47H590V95H550" fill="none" stroke="#8065ad" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+            <path d="M865 252H835V297H580V272" fill="none" stroke="#16847a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowteal)"/>
+            <text x="174" y="116" fill="#526170" font-size="11">PC</text><text x="360" y="116" fill="#526170" font-size="11">instruction</text><text x="584" y="228" fill="#526170" font-size="11">operands / result</text>
+          </svg>
+          <figcaption>Conceptual path: fetch the word, decode it, select operands and control signals, then commit architectural state. The I/O bus dispatches a memory-mapped request to the selected peripheral.</figcaption>
+        </figure>
+
+        <h3>Example program and architectural effects</h3>
+        <pre>; Add 7 and 5, then display 12 on the LEDs.
+LDI R0, 7
+LDI R1, 5
+ADD R2, R0, R1
+OUT 0x02, R2
+HLT</pre>
+        <table>
+          <thead><tr><th>Instruction</th><th>Execution effect at retirement</th><th>Typical base cycles</th></tr></thead>
+          <tbody>
+            <tr><td><code>LDI R0, 7</code></td><td><code>R0 ← 0x07</code>; PC advances.</td><td>2</td></tr>
+            <tr><td><code>LDI R1, 5</code></td><td><code>R1 ← 0x05</code>; PC advances.</td><td>2</td></tr>
+            <tr><td><code>ADD R2, R0, R1</code></td><td><code>R2 ← 0x0C</code>; arithmetic flags update.</td><td>2</td></tr>
+            <tr><td><code>OUT 0x02, R2</code></td><td>LED output port receives <code>0x0C</code> when ready.</td><td>2 if ready immediately; stalls add cycles</td></tr>
+            <tr><td><code>HLT</code></td><td>Retires and transitions to HALT; PC holds.</td><td>2</td></tr>
+          </tbody>
+        </table>
+        <p class="small">The “typical base cycles” are derived from the implemented FETCH/EXECUTE FSM; they are not a measured FPGA benchmark. Reset sequencing and peripheral wait cycles are excluded from the two-cycle baseline.</p>
+
+        <h3>Timing: a delayed I/O request</h3>
+        <figure class="diagram">
+          <svg viewBox="0 0 960 275" role="img" aria-labelledby="timing-title timing-desc">
+            <title id="timing-title">Multi-cycle instruction timing with I/O wait states</title>
+            <desc id="timing-desc">FETCH is followed by EXECUTE. If io_ready is low, the processor holds the same PC and I/O request across wait cycles. When io_ready rises, the instruction retires once and PC advances.</desc>
+            <text x="8" y="42" font-size="13" font-weight="700">Clock edge</text>
+            <text x="8" y="82" font-size="13" font-weight="700">FSM state</text>
+            <text x="8" y="122" font-size="13" font-weight="700">PC / instruction</text>
+            <text x="8" y="162" font-size="13" font-weight="700">I/O request</text>
+            <text x="8" y="202" font-size="13" font-weight="700">io_ready</text>
+            <text x="8" y="242" font-size="13" font-weight="700">retire</text>
+            <g font-family="monospace" font-size="12" text-anchor="middle">
+              <text x="310" y="42">t0</text><text x="405" y="42">t1</text><text x="500" y="42">t2</text><text x="595" y="42">t3</text><text x="690" y="42">t4</text><text x="785" y="42">t5</text><text x="880" y="42">t6</text>
+              <text x="310" y="82">FETCH</text><text x="405" y="82">EXECUTE</text><text x="500" y="82">EXECUTE</text><text x="595" y="82">EXECUTE</text><text x="690" y="82">EXECUTE</text><text x="785" y="82">FETCH</text><text x="880" y="82">EXECUTE</text>
+              <text x="310" y="122">0x03 / OUT</text><text x="405" y="122">0x03 / OUT</text><text x="500" y="122">0x03 / OUT</text><text x="595" y="122">0x03 / OUT</text><text x="690" y="122">0x03 / OUT</text><text x="785" y="122">0x04</text><text x="880" y="122">0x04</text>
+              <text x="310" y="162">—</text><text x="405" y="162">held high</text><text x="500" y="162">held high</text><text x="595" y="162">held high</text><text x="690" y="162">held high</text><text x="785" y="162">—</text><text x="880" y="162">—</text>
+              <text x="310" y="202">—</text><text x="405" y="202">0</text><text x="500" y="202">0</text><text x="595" y="202">0</text><text x="690" y="202">1</text><text x="785" y="202">—</text><text x="880" y="202">—</text>
+              <text x="310" y="242">0</text><text x="405" y="242">0</text><text x="500" y="242">0</text><text x="595" y="242">0</text><text x="690" y="242">1</text><text x="785" y="242">0</text><text x="880" y="242">1</text>
+            </g>
+            <g stroke="#d7e0e8" stroke-width="1"><path d="M270 25V255M358 25V255M453 25V255M548 25V255M643 25V255M738 25V255M833 25V255M928 25V255"/></g>
+            <path d="M360 55H738" stroke="#d49b20" stroke-width="3"/><text x="548" y="68" text-anchor="middle" fill="#805500" font-size="11">wait: keep instruction and request stable</text>
+            <path d="M738 218V229H833" fill="none" stroke="#16845a" stroke-width="2"/><text x="784" y="261" text-anchor="middle" fill="#16794b" font-size="11">commit once</text>
+          </svg>
+          <figcaption>Illustrative timing for a peripheral that takes several EXECUTE cycles to become ready. Board I/O may be immediately ready; SPI transmit and divider writes wait only while the current frame is active.</figcaption>
+        </figure>
+      </section>
+
+      <section id="development">
+        <span class="section-no">08 · Process of development</span>
+        <h2>Module-by-module implementation and integration</h2>
+        <ol>
+          <li><strong>Translate the specification.</strong> Record the programmer model, opcode fields, reset behavior, frozen module ports, and trace contract before changing RTL.</li>
+          <li><strong>Build leaf datapath modules.</strong> Implement and test the program counter, instruction memory/decoder, register file, ALU/flags, data memory, and I/O bus as separate modules.</li>
+          <li><strong>Integrate the controller and CPU.</strong> Connect decode fields to the control FSM; route operands, ALU results, memory and I/O writeback; expose retirement fields for trace checks.</li>
+          <li><strong>Verify in layers.</strong> Run module benches first, then compare full instruction retirement traces with the Python reference model on the locally authored programs.</li>
+          <li><strong>Add SPI without breaking the baseline.</strong> Keep the original top-level interface and add <code>dsd8_spi_top</code>, the SPI peripheral, wrapper-level bench, and assembly demos.</li>
+          <li><strong>Expose evidence to users.</strong> Build the Flask dashboard around the same assembler and Icarus RTL simulation path; present execution, memory, and VCD-derived waveform data.</li>
+        </ol>
+        <div class="callout success">Integration is incremental: isolated tests identify local module faults; retirement-trace comparisons then reveal interaction faults across PC, control, datapath and memory/I/O.</div>
+      </section>
+
+      <section id="bugs">
+        <span class="section-no">09 · Reported bugs &amp; fixes</span>
+        <h2>Examples from the project bug log</h2>
+        <table>
+          <thead><tr><th>Observed issue</th><th>How it was found</th><th>Root cause and resolution</th></tr></thead>
+          <tbody>
+            <tr><td>ALU unit bench failed to compile in Icarus Verilog 2005 mode.</td><td>Unit-test compile.</td><td>Bit-select directly on a function-call result was unsupported in the chosen language mode. The result is first stored in a temporary vector, then indexed.</td></tr>
+            <tr><td>Conformance DUT trace was empty even though compilation succeeded.</td><td>Golden-trace diff.</td><td>Runner relied on hierarchical parameter overrides for image/trace paths. Each test now runs in an isolated folder with its expected <code>program.hex</code> name.</td></tr>
+            <tr><td>Generated not-taken branch tests could fall into a failure path.</td><td>Test generator review.</td><td>Both branch outcomes shared an incorrect control-flow template. The not-taken path was separated so an erroneously taken branch reaches a failure marker.</td></tr>
+            <tr><td>Arithmetic-shift construction checked the sign after logical shift.</td><td>Assembly review.</td><td>The original sign had already been changed by SHR. CMP now captures the sign condition before the shift; the negative path restores bit 7.</td></tr>
+            <tr><td>PC wrap test halted before address <code>0x1FF</code>.</td><td>Conformance diff.</td><td>Padding counted a comment as an instruction although the assembler ignores comments. The generated image now pads to 512 actual words.</td></tr>
+          </tbody>
+        </table>
+        <p class="small">These entries are taken from <code>doc/bug_log.md</code>. Repair durations were not measured and are not invented. The current checkout is not a Git repository, so commit/PR links cannot be attached.</p>
+      </section>
+
+      <section id="verification">
+        <span class="section-no">10 · Testbench strategy &amp; results</span>
+        <h2>Verification from module to whole program</h2>
+        <div class="grid-3">
+          <div class="card"><h4>1 · Unit</h4><p>Self-checking bench for each key RTL module. Directed reset, boundary, handshake, and state-retention checks; the ALU bench adds seeded randomized operands.</p></div>
+          <div class="card"><h4>2 · Conformance</h4><p>Assemble each test, execute the reference simulator and RTL harness, then compare every retirement-trace line.</p></div>
+          <div class="card"><h4>3 · Add-on &amp; UI</h4><p>Test SPI edges/bit order/buffering, processor-to-SPI wrapper behavior, configurable reply bytes and waveform API/UI results.</p></div>
+        </div>
+        <table>
+          <thead><tr><th>Verification run</th><th>Measured outcome</th><th>Interpretation / limit</th></tr></thead>
+          <tbody>
+            <tr><td><code>python scripts/run_unit_tests.py</code></td><td><strong>13 / 13 PASS</strong></td><td>All discovered module and integration benches passed, including SPI master/top.</td></tr>
+            <tr><td><code>python scripts/run_conformance.py</code></td><td><strong>45 / 45 PASS</strong></td><td>40 authored T01–T40-style tests, two worked examples and three smoke programs matched their reference traces.</td></tr>
+            <tr><td><code>python -m unittest dashboard.test_server</code></td><td><strong>12 / 12 PASS</strong></td><td>Dashboard API, examples, configurable SPI RX, frame counts and waveform signals passed.</td></tr>
+            <tr><td>Verilator baseline + SPI top (<code>--lint-only -Wall</code>)</td><td><strong>PASS, no warnings</strong></td><td>Both top-level RTL hierarchies linted. Verilator reported 0.063 s and 0.104 s wall time respectively on this run; lint time is not design runtime.</td></tr>
+            <tr><td>Official instructor testbench / another team's testbench</td><td><strong>Not available / not run</strong></td><td>No official test package or external team bench was present in the checkout.</td></tr>
+          </tbody>
+        </table>
+        <h3>Testbench design strengths</h3>
+        <ul>
+          <li>The instruction decoder test checks all 65,536 possible 16-bit words and field slices.</li>
+          <li>The ALU test uses 10,000 seeded operand pairs across eight operations (80,000 randomized operation checks), in addition to directed vectors; it records appearances of <code>00</code>, <code>01</code>, <code>7F</code>, <code>80</code> and <code>FF</code> as both operands.</li>
+          <li>Conformance uses exact instruction-retirement traces rather than only checking the final answer, which helps localize PC, writeback, memory, flags and retirement errors.</li>
+          <li>The SPI bench checks mode-0 clock/data behavior, most-significant-bit-first ordering, divider timing, status, backpressure, receive data and RX-valid clearing.</li>
+        </ul>
+        <div class="callout warning"><strong>Not an official certification.</strong> The local Python reference simulator is used to generate expected behavior, so shared assembler/model assumptions are a residual risk. Instructor-supplied T01–T40 binaries/golden traces and partner benches must be run independently when supplied.</div>
+      </section>
+
+      <section id="performance">
+        <span class="section-no">11 · Performance &amp; bottlenecks</span>
+        <h2>Cycle-level behavior and improvement opportunities</h2>
+        <div class="grid-3">
+          <div class="card"><h4>Core instruction rate</h4><p>Ordinary instructions use a FETCH phase and an EXECUTE/commit phase: a minimum of about <strong>2 processor clocks per retired instruction</strong> under the implemented FSM.</p></div>
+          <div class="card"><h4>I/O wait cost</h4><p>IN/OUT hold in EXECUTE while <code>io_ready=0</code>. Total cycles therefore depend on the peripheral; each waiting cycle extends CPI beyond the two-cycle baseline.</p></div>
+          <div class="card"><h4>SPI serialization</h4><p>One byte needs 16 SCLK half-periods, each <code>divider + 1</code> core clocks: approximately <code>16 × (divider + 1)</code> clocks for the pin-level frame, plus software polling and I/O instruction overhead.</p></div>
+        </div>
+        <p>For divider 3, each half-period lasts four processor clocks, so a frame occupies about 64 processor clocks at the SPI pins. The processor's busy-wait polling loop also consumes instruction cycles. These are cycle-model calculations from the RTL, not a measured maximum clock frequency or a physical-board throughput result.</p>
+        <h3>Current bottlenecks and future work</h3>
+        <ul>
+          <li><strong>Multi-cycle core:</strong> two-cycle minimum CPI limits instruction throughput. A pipeline could improve throughput, but would introduce hazard, forwarding, flush and exception complexity outside this project's chosen scope.</li>
+          <li><strong>Software-polled SPI:</strong> polling occupies the CPU during a transfer. An interrupt or DMA-like interface would reduce CPU wait, but needs an architectural extension.</li>
+          <li><strong>Single-byte receive storage:</strong> no FIFO means software must read RX before the next TX. A small RX/TX FIFO could improve burst handling, at added RTL and verification cost.</li>
+          <li><strong>FPGA portability:</strong> data RAM uses simulation initialization; confirm synthesis mapping and power-up behavior on the target FPGA, or replace with an explicit initialization/reset strategy compatible with that device.</li>
+          <li><strong>Physical validation:</strong> constrain and measure board clock, pin timing, SPI setup/hold, reset and display behavior on actual hardware before claiming hardware performance.</li>
+        </ul>
+      </section>
+
+      <section id="reflection">
+        <span class="section-no">12 · Key takeaways &amp; reflection</span>
+        <h2>What this project demonstrates</h2>
+        <p>The most useful lesson is that processor implementation is an evidence-building process, not just writing an ALU and control block. Frozen interfaces make separately developed modules integrable; a written control table makes cycle behavior reviewable; unit tests find local faults; retirement traces expose cross-module faults; and waveform inspection helps explain serial timing.</p>
+        <div class="grid-2">
+          <div class="card"><h4>Specification before implementation</h4><p>Turning an instruction format and interface contract into a control table avoids guessing signal meanings later. Agreeing the module boundaries early reduces integration surprises.</p></div>
+          <div class="card"><h4>Small tests before system tests</h4><p>The empty-trace runner issue and branch-generation mistakes show why a green compile is not proof of correct behavior. Testbench output, expected trace, and actual trace must all be inspected.</p></div>
+          <div class="card"><h4>Timing is part of functionality</h4><p>The SPI peripheral is not correct merely because it returns a byte: mode, edge timing, bit order, busy behavior, and when RX-valid clears all matter.</p></div>
+          <div class="card"><h4>Limits belong in the report</h4><p>Simulation can prove many RTL properties for tested cases, but cannot establish FPGA timing, physical pin constraints, or equivalence to an unavailable official suite.</p></div>
+        </div>
+        <h3>Challenges and how they were addressed</h3>
+        <ul>
+          <li><strong>Separating implementation errors from harness errors:</strong> isolated test working directories and deterministic trace files make each regression reproducible.</li>
+          <li><strong>Branch and wrap edge cases:</strong> assemble real instruction images and verify control flow/trace output, rather than relying on a hand-written expected final state alone.</li>
+          <li><strong>Explaining SPI to users:</strong> add progressive examples, a clear register map, a configurable simulated slave, and a waveform preset focused on the physical serial pins.</li>
+          <li><strong>Evidence versus assumption:</strong> distinguish measured test outcomes from derived CPI estimates, planned milestones, and hardware behavior that has not been measured.</li>
+        </ul>
+        <p class="small">For the assessed team reflection, each member should add a short personal paragraph describing their own module, a concrete debugging episode, collaboration feedback, and what they would change next time. The checkout does not contain personal reflections, so this section records technical takeaways rather than attributing experiences to individuals.</p>
+      </section>
+
+      <section id="video">
+        <span class="section-no">13 · Required oral/video deliverable</span>
+        <h2>5–10 minute system-design video</h2>
+        <div class="callout warning"><strong>Status: not recorded or attached.</strong> This code/report task cannot stand in for the required team video. Add the final video link or file reference here after the team records it.</div>
+        <p>A practical seven-minute outline:</p>
+        <ol class="video-plan">
+          <li><strong>0:00–0:45 — Introduction:</strong> team members, project purpose, and what is simulated versus physical.</li>
+          <li><strong>0:45–2:00 — Architecture:</strong> walk through the PC, instruction memory, decoder, register file, ALU/flags, data memory and control FSM.</li>
+          <li><strong>2:00–3:10 — Processor execution:</strong> run the add-and-display program; show the retired instructions, <code>R2=0x0C</code>, and LED output.</li>
+          <li><strong>3:10–4:35 — SPI add-on:</strong> explain the four memory-mapped registers, poll/read protocol, and Mode-0 MSB-first waveform.</li>
+          <li><strong>4:35–5:45 — Verification:</strong> report the 13/13, 45/45, 12/12 results and show one unit test or trace comparison.</li>
+          <li><strong>5:45–7:00 — Reflection:</strong> one challenge and lesson per member, limitations, and a future improvement.</li>
+        </ol>
+        <p><strong>Video:</strong> <span class="status pending">Link/file to be added by team</span></p>
+      </section>
+
+      <section id="references">
+        <span class="section-no">14 · References</span>
+        <h2>Project documents and technical sources</h2>
+        <h3>Course and project materials</h3>
+        <ol>
+          <li><a href="../../DSD-8%20Processor%20Project%20Kickoff.pdf">DSD-8 Processor Project Kickoff</a> (course-provided PDF; team roles, milestone plan and workflow).</li>
+          <li><a href="../../DSD8-Processor-Project-Specification.pdf">DSD-8 Processor Project Specification</a> (course-provided PDF; frozen ISA, module contracts, verification and deliverables).</li>
+          <li><a href="../../DSD8_Architecture_and_Toolchain_Guide.pptx">DSD8 Architecture and Toolchain Guide</a> (course-provided presentation).</li>
+          <li><a href="../doc/design_report.md">Local design report</a>, <a href="../doc/verification_report.md">verification report</a>, <a href="../doc/spi.md">SPI add-on documentation</a>, and <a href="../doc/bug_log.md">bug log</a>.</li>
+        </ol>
+        <h3>Tool and protocol documentation</h3>
+        <ol>
+          <li><a href="https://steveicarus.github.io/iverilog/" target="_blank" rel="noopener">Icarus Verilog documentation</a> — compiler, simulator, and VCD workflow.</li>
+          <li><a href="https://verilator.org/guide/latest/" target="_blank" rel="noopener">Verilator User's Guide</a> — lint and RTL analysis.</li>
+          <li><a href="https://code.visualstudio.com/docs" target="_blank" rel="noopener">Visual Studio Code documentation</a> — editor, terminal, and test workflow.</li>
+          <li><a href="https://eda.sw.siemens.com/en-US/ic/modelsim/" target="_blank" rel="noopener">Siemens ModelSim / Questa product information</a> — alternate HDL simulator family. Not used for the results in this report.</li>
+          <li><a href="https://www.edaplayground.com/" target="_blank" rel="noopener">EDA Playground</a> — browser-based HDL experiment and sharing environment; not used for the reported runs.</li>
+          <li><a href="https://gtkwave.sourceforge.net/" target="_blank" rel="noopener">GTKWave project page</a> — viewing VCD and other digital waveform formats.</li>
+          <li><a href="https://flask.palletsprojects.com/en/stable/" target="_blank" rel="noopener">Flask documentation</a> — local dashboard web framework.</li>
+        </ol>
+        <p class="small">External documentation links were reviewed while preparing this report. Project results were generated locally with Icarus Verilog and Verilator, not by executing the linked web tools.</p>
+      </section>
+
+      <p class="footer">DSD-8 Processor · local RTL simulation evidence</p>
+    </main>
+  </div>
+  <script>
+    const reportSections = [...document.querySelectorAll("main section[id]")];
+    const contentsLinks = [...document.querySelectorAll("aside a[href^='#']")];
+    if ("IntersectionObserver" in window) {
+      const showSection = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            showSection.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
+
+      reportSections.forEach(section => {
+        section.classList.add("reveal");
+        showSection.observe(section);
+      });
+
+      const activeSectionObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            contentsLinks.forEach(link => {
+              if (link.hash === `#${entry.target.id}`) {
+                link.setAttribute("aria-current", "location");
+              } else {
+                link.removeAttribute("aria-current");
+              }
+            });
+          }
+        });
+      }, { rootMargin: "-15% 0px -72% 0px" });
+
+      reportSections.forEach(section => activeSectionObserver.observe(section));
+    } else {
+      reportSections.forEach(section => section.classList.add("is-visible"));
+    }
+
+    const progressBar = document.querySelector(".reading-progress");
+    const updateProgress = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.transform = `scaleX(${scrollable > 0 ? window.scrollY / scrollable : 0})`;
+    };
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    updateProgress();
+  </script>
+</body>
+</html>

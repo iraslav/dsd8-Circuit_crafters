@@ -9,10 +9,8 @@
 // with the instructor, not patching locally, since everyone is graded
 // against the same harness.
 //
-// Two parameters are overridden per test run from the command line
-// (see scripts/run_conformance.py), rather than hardcoded here:
-//   -Ptb_dsd8.imem.IMAGE=\"path/to/test.hex\"
-//   -Ptb_dsd8.TRACE_FILE=\"path/to/dut.trace\"
+// The conformance runner executes each simulation in an isolated
+// directory containing program.hex; the default TRACE_FILE is dut.trace.
 //
 // NOTE on io_bus: Section 7.1 freezes dsd8_cpu's six io_* signals, but
 // this template was built without the exact frozen port list for
@@ -26,6 +24,8 @@ module tb_dsd8;
 
     parameter TRACE_FILE  = "dut.trace";
     parameter MAX_CYCLES  = 200000;
+    parameter [7:0] SWITCHES = 8'h00;
+    parameter [4:0] BUTTONS  = 5'h00;
 
     reg clk;
     reg rst_n;
@@ -71,8 +71,8 @@ module tb_dsd8;
     // ---- reset: held low for the first 4 edges (>= 2 cycles, R7) ----
     initial begin
         rst_n = 1'b0;
-        switches = 8'h00;
-        buttons  = 5'h00;
+        switches = SWITCHES;
+        buttons  = BUTTONS;
         repeat (4) @(posedge clk);
         rst_n = 1'b1;
     end
@@ -128,12 +128,25 @@ module tb_dsd8;
         .periph_rdata  (periph_rdata),
         .periph_rd     (periph_rd),
         .periph_wr     (periph_wr),
-        .periph_ready  (periph_ready)
+        .periph_ready  (periph_ready),
+        .spi_port      (),
+        .spi_wdata     (),
+        .spi_rd        (),
+        .spi_wr        (),
+        .spi_rdata     (8'h00),
+        .spi_ready     (1'b1)
     );
 
     // instructor-supplied reference peripherals (sim/peripherals.v) --
     // a fault here is never mistaken for a fault in your CPU (Section 7.2)
+`ifdef UART_STIMULUS
+    dsd8_ref_peripherals #(
+        .UART_IMAGE("uart.hex"),
+        .UART_COUNT(3)
+    ) peripherals (
+`else
     dsd8_ref_peripherals peripherals (
+`endif
         .clk          (clk),
         .rst_n        (rst_n),
         .periph_port  (periph_port),
@@ -172,6 +185,14 @@ module tb_dsd8;
         if (!halted) begin
             $display("tb_dsd8: WARNING -- hit MAX_CYCLES (%0d) without halting", MAX_CYCLES);
         end
+`ifdef UART_STIMULUS
+        if (peripherals.uart_tx_count !== 5'd3
+                || peripherals.uart_tx_mem[0] !== 8'h41
+                || peripherals.uart_tx_mem[1] !== 8'h42
+                || peripherals.uart_tx_mem[2] !== 8'h5A) begin
+            $display("CONFORMANCE_CHECK: FAIL (UART TX stimulus mismatch)");
+        end
+`endif
         $fclose(f);
         $finish;
     end
