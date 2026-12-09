@@ -1,234 +1,375 @@
 # DSD-8 Processor
 
-An eight-bit, multi-cycle processor implemented in Verilog, with an assembler,
-reference simulator, self-checking testbenches, a local RTL-backed browser
-dashboard, and a memory-mapped SPI master add-on.
+### An 8-bit multi-cycle processor with a memory-mapped SPI master
 
-The dashboard compiles and runs the Verilog design with Icarus Verilog. It is
-an interface for exploring real simulation results, not a JavaScript processor
-emulator and not a connection to a physical FPGA.
+**Digital System Design · Circuit Crafters**
 
-**Team:** Khan Muhammad, Ali Hyder Khan, and Mohsin Ali Raza.
+**Team:** Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza
 
-![DSD-8 Processor dashboard](report/images/dashboard-home.png)
+**Implementation:** Verilog RTL · Python toolchain · Flask simulation dashboard
+
+DSD-8 is an eight-bit processor built from modular Verilog RTL. It has a
+separate instruction ROM and data RAM, a three-state control FSM, an
+assembler/reference simulator, self-checking testbenches, and a browser
+dashboard that runs the actual RTL with Icarus Verilog.
+
+The required hardware extension is a full-duplex SPI Mode 0 master connected
+to the processor's existing memory-mapped I/O bus. Software controls it using
+ordinary DSD-8 `IN` and `OUT` instructions; the original baseline
+`dsd8_top` interface remains unchanged.
+
+> **Scope:** Functional verification in this repository is simulation-based.
+> The dashboard uses a simulated SPI slave; no physical FPGA or external SPI
+> device is claimed as tested.
+
+## Results at a glance
+
+| Check or feature | Result |
+| --- | --- |
+| RTL unit and integration testbenches | **13 / 13 passed** |
+| Local assembly conformance programs | **45 / 45 passed** |
+| Dashboard API and simulation tests | **12 / 12 passed** |
+| Verilator lint | **Clean on baseline and SPI-enabled top levels** |
+| Addition demonstration | **10 cycles · 5 retired instructions · `R2 = 0x0C`** |
+| SPI demonstration | **Mode 0 · 8-bit · MSB first · simulated reply observed** |
+| Official instructor test suite / other-team benches | **Not available in this checkout** |
+| Physical FPGA validation | **Not performed** |
+
+The 45 assembly programs are locally authored tests based on the published
+specification. They are not the instructor's original or official test suite.
+The recorded checks were run locally; rerun them on the submission machine
+before assessment.
 
 ## Contents
 
-- [Project at a glance](#project-at-a-glance)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Module-by-module design](#module-by-module-design)
-- [Instruction encoding and branch conditions](#instruction-encoding-and-branch-conditions)
-- [Memory and I/O map](#memory-and-io-map)
-- [Worked processor example](#worked-processor-example)
-- [SPI add-on](#spi-add-on)
-- [SPI assembly example](#spi-assembly-example)
-- [Dashboard and screenshots](#dashboard-and-screenshots)
-- [Repository map](#repository-map)
-- [Requirements and setup](#requirements-and-setup)
-- [Run the dashboard](#run-the-dashboard)
-- [Assemble and inspect a program from the command line](#assemble-and-inspect-a-program-from-the-command-line)
-- [Build and verification](#build-and-verification)
-- [Verification coverage](#verification-coverage)
-- [Development and debugging approach](#development-and-debugging-approach)
-- [Performance and improvement opportunities](#performance-and-improvement-opportunities)
-- [Troubleshooting](#troubleshooting)
-- [Key takeaways](#key-takeaways)
-- [Results and limitations](#results-and-limitations)
-- [Team and project documents](#team-and-project-documents)
-- [References](#references)
+1. [Introduction and objectives](#1-introduction-and-objectives)
+2. [Team and task delegation](#2-team-and-task-delegation)
+3. [Implementation schedule](#3-implementation-schedule)
+4. [Tools used](#4-tools-used)
+5. [System design requirements](#5-system-design-requirements)
+6. [Additional hardware: SPI master](#6-additional-hardware-spi-master)
+7. [Development process](#7-development-process)
+8. [Module-by-module implementation](#8-module-by-module-implementation)
+9. [Instruction execution and timing](#9-instruction-execution-and-timing)
+10. [Reported bugs and resolutions](#10-reported-bugs-and-resolutions)
+11. [Testbench design strategy](#11-testbench-design-strategy)
+12. [Results on our testbenches](#12-results-on-our-testbenches)
+13. [Results on external testbenches](#13-results-on-external-testbenches)
+14. [Performance, CPI and bottlenecks](#14-performance-cpi-and-bottlenecks)
+15. [Key takeaways and lessons learned](#15-key-takeaways-and-lessons-learned)
+16. [Dashboard, screenshots and demonstrations](#16-dashboard-screenshots-and-demonstrations)
+17. [Getting started](#17-getting-started)
+18. [Repository layout](#18-repository-layout)
+19. [References and remaining deliverables](#19-references-and-remaining-deliverables)
 
-## Project at a glance
+## 1. Introduction and objectives
 
-DSD-8 follows the course processor specification and keeps the required
-processor module interfaces. The core uses a small control finite-state
-machine (FSM) to fetch, execute, and retire instructions over multiple clock
-cycles. Its I/O bus connects the processor to board-style inputs and outputs,
-simulation peripherals, and—when enabled—the SPI master.
+A processor is more than an ALU that produces the right answer. Its control
+signals, state updates, memory behavior, I/O handshakes, and instruction
+retirement must agree from cycle to cycle. This project therefore combines
+the RTL implementation with a layered verification flow: module-level
+testbenches, whole-program execution, retirement-trace comparison, lint, and
+waveform inspection.
 
-The SPI feature is a separate add-on. `dsd8_spi_top` enables it and exposes
-the serial pins; the original `dsd8_top` remains available with its baseline
-interface unchanged.
+The course specification defines the instruction set and frozen module
+interfaces. The implementation uses an eight-bit datapath and a multi-cycle
+FSM. The additional SPI controller attaches at the I/O boundary rather than
+adding new processor opcodes.
 
-| Area | Implementation |
+### Project objectives
+
+- Implement the processor modules while retaining the specified interfaces.
+- Connect the program counter, instruction path, datapath, memories, control,
+  and I/O into a working processor system.
+- Provide an assembler and reference simulator for DSD-8 assembly programs.
+- Check behavior with self-checking testbenches and trace-based regressions.
+- Add and verify a memory-mapped SPI master without changing the baseline
+  processor wrapper.
+- Make the design observable through a dashboard, execution traces, and
+  VCD-derived waveforms.
+- Explain the design decisions, measured results, and remaining limitations.
+
+### System block diagram
+
+![DSD-8 processor architecture showing the CPU datapath, I/O bus, peripherals, and SPI master](report/images/processor-architecture.svg)
+
+*Figure 1 — The program counter and instruction ROM feed the decoder and
+control/datapath. The I/O bus routes requests to board-style I/O, simulation
+peripherals, and the optional SPI master.*
+
+## 2. Team and task delegation
+
+| Team member | Project role |
 | --- | --- |
-| Processor | 8-bit datapath, eight general-purpose registers, 9-bit program counter |
-| Instruction memory | 512 words × 16 bits |
-| Data memory | 256 bytes |
-| Control | `FETCH`, `EXECUTE`, and `HALT` states |
-| Status flags | Zero (`Z`), negative (`N`), carry (`C`), overflow (`V`) |
-| I/O | Memory-mapped ports with a ready handshake for wait states |
-| SPI | Single-slave, full-duplex, 8-bit, Mode 0, MSB first |
-| Toolchain | Verilog, Icarus Verilog, Python assembler/reference simulator, Flask dashboard |
+| Khan Muhammad | Team member; individual module ownership is to be confirmed by the team. |
+| Ali Hyder Khan | Team member; individual module ownership is to be confirmed by the team. |
+| Mohsin Ali Raza | Team member; individual module ownership is to be confirmed by the team. |
 
-## Features
+The local project files identify the three team members but do not provide a
+reliable mapping from individual names to the specification's A/B/C module
+groups. The table intentionally avoids attributing work without evidence.
+Before submission, the team should replace the notes above with the agreed
+ownership, specific contributions, and one debugging example per person.
 
-- Processor RTL split into modules for the program counter, instruction
-  memory/decoder, register file, ALU, flags, data memory, control unit, CPU,
-  I/O bus, and system wrappers.
-- Sixteen instruction opcodes covering immediate loads, memory access,
-  arithmetic and logic, shifts, comparisons, control flow, I/O, and halt.
-- A Python assembler and reference simulator for developing and checking
-  assembly programs.
-- Self-checking module and integration testbenches, plus an assembly
-  conformance runner that compares retired-instruction traces.
-- A browser dashboard with an assembly workbench, example programs,
-  execution trace, processor state, memory views, SPI observer, and
-  VCD-derived waveform viewer.
-- Six SPI examples, from a one-byte exchange to multi-byte transfers,
-  response checking, and changing the clock divider.
-- Optional GTKWave launch for inspecting generated VCD files.
+Shared responsibilities include system integration, cross-module review,
+running regressions, preparing the demonstration, and completing the report
+and video deliverables.
 
-## Architecture
+## 3. Implementation schedule
 
-The normal instruction flow is:
+The table below follows the course's six-week milestone sequence. It is a
+**planned, course-aligned schedule**, not a timestamped history reconstructed
+from project commits.
 
-1. The program counter addresses the instruction memory.
-2. The decoder exposes the instruction fields to the control unit and datapath.
-3. The FSM enters `EXECUTE`; the register file, ALU, memory, or I/O bus perform
-   the operation.
-4. On a successful execute cycle, the instruction retires and architectural
-   state updates. If an I/O peripheral is not ready, the CPU holds the current
-   instruction in `EXECUTE` until the request can complete.
-5. `HLT` transitions the processor into its halted state.
+| Workstream | W11 | W12 | W13 | W14 | W15 | W16 | Evidence/status |
+| --- |:---:|:---:|:---:|:---:|:---:|:---:| --- |
+| Requirements and microarchitecture | ■ |  |  |  |  |  | Specification and design notes |
+| Leaf RTL modules and unit tests |  | ■ |  |  |  |  | Modules and self-checking benches |
+| Core and top-level integration |  | ■ | ■ |  |  |  | Baseline and SPI-enabled wrappers |
+| Conformance regression and debugging |  |  | ■ | ■ | ■ |  | Local regression suite |
+| SPI add-on and demonstrations |  |  | ■ | ■ | ■ | ■ | SPI RTL, tests, and six examples |
+| Report, video, and oral presentation |  |  |  |  |  | ■ | Report present; team video still needs to be recorded/attached |
 
-```mermaid
-flowchart LR
-    PC["Program counter<br/>9-bit"] --> IM["Instruction memory<br/>512 × 16"]
-    IM --> DEC["Instruction decoder"]
-    DEC --> CTRL["Control FSM<br/>FETCH / EXECUTE / HALT"]
-    DEC --> RF["Register file<br/>8 × 8"]
-    RF --> ALU["ALU and flags<br/>Z / N / C / V"]
-    ALU --> RF
-    RF --> DM["Data memory<br/>256 × 8"]
-    CTRL --> RF
-    CTRL --> DM
-    CTRL --> BUS["Memory-mapped I/O bus<br/>ready handshake"]
-    BUS --> BOARD["Switches, buttons,<br/>LEDs, display"]
-    BUS --> PERIPH["Simulation peripherals"]
-    BUS --> SPI["SPI master"]
-    SPI --> PINS["SCLK / MOSI / MISO / CS_n"]
-```
+The milestones show implementation evidence in the current project tree.
+They do not establish the dates on which work was completed or submitted.
 
-The core has a two-phase `FETCH`/`EXECUTE` loop for ordinary instructions,
-followed by `HALT` when the halt instruction retires. This gives a two-core-
-clock baseline for a typical instruction when no peripheral wait is needed.
-I/O instructions can take longer because the CPU waits for `io_ready`.
+## 4. Tools used
 
-![Illustrative processor timing for an I/O request held through wait cycles](report/images/io-wait-timing.svg)
+| Tool | Purpose in this project | Use/status |
+| --- | --- | --- |
+| Visual Studio Code | Edit RTL, Python, HTML/CSS/JavaScript, and project documentation. | Development workspace |
+| Icarus Verilog (`iverilog`, `vvp`) | Compile RTL and execute testbenches and dashboard simulations. | Used for reported local simulation results |
+| Verilator | Static RTL lint with `--lint-only -Wall`. | Used on baseline and SPI-enabled tops |
+| Python 3 | Assembler, reference simulator, regression runners, and Flask API. | Used |
+| Flask | Serve the local browser dashboard and its API. | Used |
+| GTKWave | Inspect generated VCD waveforms in a dedicated viewer. | Optional; VCD inspection is also available in the dashboard |
+| GNU Make | Convenience targets for lint, unit tests, and conformance. | Optional command runner |
+| ModelSim / Siemens Questa | Alternative HDL simulator and waveform-debugging environment. | Not used for the results in this README |
+| EDA Playground | Browser-based environment for isolated HDL experiments. | Not used for the results in this README |
+| Yosys / synthesis tools | Synthesis and target-device implementation analysis. | No synthesis result is claimed |
 
-*Figure: while `io_ready` is low, the current instruction and I/O request stay
-active; the instruction retires once when the peripheral becomes ready.*
+The tests documented here were run with Icarus Verilog, not ModelSim or EDA
+Playground. Tool descriptions should not be read as claims that every listed
+tool was used.
 
-![DSD-8 processor and SPI add-on architecture](report/images/processor-architecture.svg)
+## 5. System design requirements
 
-*Figure: the PC and instruction memory feed the decoder and control/datapath;
-the I/O bus routes peripheral requests, including SPI.*
+### 5.1 Processor organization
 
-## Module-by-module design
-
-The design is divided into small modules so each datapath function can be
-tested before full-system integration.
-
-| Module | Responsibility |
+| Property | Implemented design |
 | --- | --- |
-| `prog_counter` | Holds the current 9-bit instruction address; resets, increments, holds, or loads a jump/branch target under control signals. |
-| `instr_memory` | Supplies one 16-bit instruction word from a 512-word image loaded with `$readmemh`. |
-| `instr_decoder` | Combinationally extracts opcode, register, immediate, branch, port, and direction fields from the instruction. It exposes overlapping fields without interpreting the opcode. |
-| `register_file` | Stores eight 8-bit general-purpose registers; provides two combinational reads and one synchronous write. |
-| `alu` | Performs arithmetic, logic, comparisons, and shifts; computes the `Z`, `N`, `C`, and `V` result flags. |
-| `flags_reg` | Holds the architectural flags and updates them only for flag-setting instructions. |
-| `data_memory` | Provides 256 bytes of data storage with combinational reads and synchronous writes. It is initialized to zero for simulation. |
-| `control_unit` | Runs the `FETCH` / `EXECUTE` / `HALT` FSM and asserts commit, write, branch, and I/O controls. It holds an I/O instruction when its target is not ready. |
-| `dsd8_cpu` | Connects the decoder, register file, ALU, flags, PC, data memory, writeback, and CPU-facing I/O signals; exposes instruction-retirement information for tests and traces. |
-| `io_bus` | Decodes board and peripheral ports, routes reads and writes, and combines peripheral readiness into the CPU's `io_ready` handshake. |
-| `dsd8_system` | Integrates the CPU, instruction memory, I/O bus, board I/O, display, simulation peripherals, and optional SPI generation. |
-| `spi_master` | Implements the SPI register interface, clock divider, transmit/receive shifting, status, and serial pins. |
-| `dsd8_top` / `dsd8_spi_top` | Provide the baseline wrapper and the separate wrapper that enables and exposes SPI. |
+| Data and instruction width | 8-bit data path; 16-bit instruction word |
+| General-purpose registers | Eight 8-bit registers, `R0`–`R7` |
+| Program counter | 9 bits; addresses 512 instruction words |
+| Instruction memory | 512 × 16-bit ROM, initialized from a `$readmemh` image |
+| Data memory | 256 × 8-bit RAM; initialized to zero in simulation |
+| Control FSM | `FETCH`, `EXECUTE`, and `HALT` |
+| Arithmetic flags | `Z` zero, `N` negative, `C` carry/no-borrow, `V` signed overflow |
+| I/O | 8-bit port address/data path with request/ready handshake |
+| Reset | Synchronous, active-low reset on the synchronous state elements |
 
-The `dsd8_system` parameter `SPI_ENABLE` determines whether the SPI master is
-instantiated. The baseline wrapper sets it to zero and holds the unused SPI
-outputs at safe inactive values. The SPI wrapper sets it to one and connects
-the four serial pins.
+Instruction memory and data memory are separate, Harvard-style spaces. The
+processor holds the current PC through fetch and execute; on a successful
+execute/commit cycle it updates the architectural destination and advances
+or loads the PC. An I/O instruction that is not ready remains in `EXECUTE`
+with its request held until completion. `HLT` retires once and then holds the
+processor halted until reset.
 
-### Instruction set overview
+Data RAM's zero initialization is verified in simulation. Confirm the
+target FPGA's memory initialization and synthesis behavior before relying on
+it in hardware.
 
-The 16 four-bit opcodes include:
+### 5.2 Instruction set
 
-- **Data movement:** `NOP`, `LDI`, `LD`, `ST`
-- **Arithmetic and logic:** `ADD`, `SUB`, `AND`, `OR`, `XOR`, `SHL`, `SHR`
-- **Status and control flow:** `CMP`, `JMP`, conditional branches
-- **Input/output and control:** `IN`, `OUT`, `HLT`
+The instruction word uses a four-bit opcode and opcode-dependent fields.
+There are sixteen opcode values; the branch family shares the conditional
+branch opcode and selects the condition in an instruction field.
 
-Arithmetic and comparison operations update the documented condition flags.
-Conditional branches use those flags. The exact encodings and operand formats
-are described in the course specification and reflected in the assembler.
+| Opcode / family | Assembly form | Operation |
+| --- | --- | --- |
+| `0x0` | `NOP` | No architectural data operation |
+| `0x1` | `LDI Rd, imm8` | Load an 8-bit immediate into a register |
+| `0x2` | `LD Rd, [Rs1]` | Load from data memory |
+| `0x3` | `ST [Rs1], Rs2` | Store to data memory |
+| `0x4`–`0x8` | `ADD`, `SUB`, `AND`, `OR`, `XOR Rd, Rs1, Rs2` | Arithmetic and bitwise operations |
+| `0x9`–`0xA` | `SHL Rd, Rs1`, `SHR Rd, Rs1` | Shift by one; `SHR` is logical |
+| `0xB` | `CMP Rs1, Rs2` | Subtract for flags without register writeback |
+| `0xC` | `JMP addr9` | Absolute 9-bit jump |
+| `0xD` | `BEQ`, `BNE`, `BCS`, `BCC`, `BMI`, `BPL`, `BVS`, `BVC addr9` | Conditional absolute branch |
+| `0xE` | `IN Rd, port` / `OUT port, Rs` | Memory-mapped I/O read/write |
+| `0xF` | `HLT` | Retire and enter the halted state |
 
-`MOV` and `NOT` are assembler conveniences rather than extra hardware
-opcodes: `MOV rd, rs` is encoded as `OR rd, rs, rs`; `NOT rd, rs, rmask` is
-encoded as `XOR rd, rs, rmask`, where `rmask` must contain `0xFF`.
+The assembler also provides `MOV` and `NOT` conveniences. They are encoded
+using existing `OR` and `XOR` instructions; they do not add hardware opcodes.
 
-## Instruction encoding and branch conditions
+The ALU and flags register use the flag order `{Z, N, C, V}`. `CMP` updates
+flags but does not write a register. For subtraction and compare, carry is
+the no-borrow convention: `C = 1` means the unsigned subtraction did not
+borrow. Logic operations clear carry and overflow; shifts place the shifted
+bit in carry.
 
-Every instruction is one 16-bit word. The high four bits select the opcode;
-the meaning of the remaining bits depends on that opcode. The decoder exposes
-all fields continuously, including fields that overlap in different formats.
-
-| Format | Fields and meaning |
-| --- | --- |
-| Register arithmetic, e.g. `ADD` | `opcode[15:12]`, destination `rd[11:9]`, source `rs1[8:6]`, source `rs2[5:3]` |
-| Immediate load, `LDI` | `opcode[15:12]`, destination `rd[11:9]`, immediate byte `[7:0]` |
-| Load/store | A data register in `[11:9]` and an address register in `[8:6]`; `LD` reads from `[Rn]`, `ST` writes to `[Rn]` |
-| Jump | `opcode[15:12]` and absolute 9-bit target `[8:0]` |
-| Conditional branch | `opcode 0xD`, three-bit condition `[11:9]`, and absolute target `[8:0]` |
-| Memory-mapped I/O | `opcode 0xE`, data register `[11:9]`, direction bit `[8]`, port `[7:0]`; direction 0 is `IN`, 1 is `OUT` |
-
-Branch instructions compare their condition selector with the current
-architectural flags. The ALU flag vector is ordered `{Z, N, C, V}`:
-
-| Branch | Condition |
-| --- | --- |
-| `BEQ` / `BNE` | `Z = 1` / `Z = 0` |
-| `BCS` / `BCC` | `C = 1` / `C = 0` |
-| `BMI` / `BPL` | `N = 1` / `N = 0` |
-| `BVS` / `BVC` | `V = 1` / `V = 0` |
-
-`CMP rs1, rs2` performs subtraction for flags without writing the arithmetic
-result back to a general-purpose register. Arithmetic and logical operations
-also update flags according to the specification; instructions such as `LDI`
-and `LD` leave them unchanged.
-
-## Memory and I/O map
-
-Instruction memory and data memory are separate structures. The 9-bit
-program counter addresses instruction words; load/store instructions use an
-8-bit address into data memory. Memory-mapped I/O uses the separate 8-bit
-port address supplied by `IN` or `OUT`.
+### 5.3 Memory-mapped I/O
 
 | Port | Access | Device / behavior |
 | --- | --- | --- |
-| `0x00` | Read | Eight board switches. |
-| `0x01` | Read | Five buttons in the low five bits; upper three bits read zero. |
-| `0x02` | Write | Eight LED outputs. |
-| `0x10` | Write | Seven-segment display value register. |
-| `0x11` | Write | Seven-segment digit-enable register. |
-| `0x20` | Write | Simulation UART transmit byte. |
-| `0x21` | Read | Next simulation UART receive byte, or zero when none is available. |
-| `0x22` | Read | Simulation UART status; bit 1 indicates receive data valid. |
-| `0x30` | Read | Simulation timer count. |
-| `0x31` | Write | Simulation timer control: bit 0 enables counting; bit 1 clears the count. |
-| `0x40` | Read/write | Simulation `SLOW_ECHO` value; request readiness can be delayed for several cycles. |
-| `0x50`–`0x53` | Read/write | SPI master registers; see [SPI add-on](#spi-add-on). |
+| `0x00` | Read | Eight input switches |
+| `0x01` | Read | Five buttons in the low bits; upper bits read zero |
+| `0x02` | Write | Eight LED outputs |
+| `0x10` | Write | Seven-segment display value |
+| `0x11` | Write | Seven-segment digit enables |
+| `0x20` | Write | Simulation UART transmit |
+| `0x21` | Read | Simulation UART receive byte |
+| `0x22` | Read | Simulation UART receive status |
+| `0x30` | Read | Simulation timer count |
+| `0x31` | Write | Simulation timer enable/reset control |
+| `0x40` | Read/write | Simulation `SLOW_ECHO` peripheral; can introduce wait cycles |
+| `0x50`–`0x53` | Read/write | SPI master registers |
 
-The UART, timer, and `SLOW_ECHO` interfaces are simulation peripherals in this
-project's test flow, not physical pins on the baseline board wrapper. Reads
-from unmapped ports return `0x00`; writes to unmapped ports are discarded and
-do not stall indefinitely.
+The UART, timer, and `SLOW_ECHO` are simulation models in this project; they
+are not exposed as physical UART pins on the baseline board wrapper.
+Unmapped reads return zero and unmapped writes are discarded without an
+indefinite stall.
 
-## Worked processor example
+## 6. Additional hardware: SPI master
 
-This short program adds two immediate values and writes the result to the
-LED port:
+### 6.1 Why SPI is an I/O peripheral
+
+The SPI controller is a memory-mapped I/O peripheral on the existing bus.
+The CPU sends ordinary port requests; the I/O bus decodes the SPI address
+range and forwards the request, write data, read data, and ready handshake.
+If the master cannot accept a request yet, `io_ready` stays low and the CPU
+waits without retiring the instruction.
+
+`dsd8_spi_top` enables the SPI master and exposes `spi_miso`, `spi_mosi`,
+`spi_sclk`, and active-low `spi_cs_n`. The baseline `dsd8_top` sets
+`SPI_ENABLE=0`, keeps its original ports, and leaves SPI inactive.
+
+### 6.2 SPI register map
+
+| Port | Access | Meaning |
+| --- | --- | --- |
+| `0x50` | Read/write | Clock divider; reset default is zero. Divider writes wait while a frame is active. |
+| `0x51` | Read | Status: bit 0 = busy; bit 1 = received byte valid; bits 7:2 = zero. |
+| `0x52` | Write | Write one byte to start an 8-bit full-duplex frame. |
+| `0x53` | Read | Return received byte; reading valid data clears `RX-valid`. No-valid reads return zero. |
+
+### 6.3 Pin timing and software protocol
+
+- **Mode 0:** SCLK idles low and MISO is sampled on rising SCLK edges.
+- **MSB first:** the most-significant bit is transmitted first.
+- **One byte per frame:** `CS_n` goes low for the eight-bit transfer and high
+  when the frame completes.
+- **Clock divider:** each SCLK half-period is `divider + 1` processor clocks.
+  The pin-level frame therefore takes `16 × (divider + 1)` processor clocks.
+- **Single-byte receive storage:** this is not a FIFO. Software must consume
+  the received byte before starting another frame; a TX request waits while
+  the master is busy or an earlier RX byte remains unread.
+
+The transaction is: optionally write the divider, write a TX byte, poll
+status bit 1 until `RX-valid` is set, then read the byte from `0x53`. SPI is
+full-duplex: the received byte is shifted in while the transmitted byte is
+shifted out.
+
+For divider `0`, the frame occupies about 16 processor clocks at the pins.
+For divider `3`, it occupies about 64 processor clocks. CPU instructions
+used to poll the status register add software overhead.
+
+### 6.4 Assembly example: one-byte exchange
+
+```asm
+; Send 0xA6, wait for the simulated/connected slave, then read its reply.
+LDI R0, 0xA6
+LDI R3, 0x02       ; mask for status bit 1: RX-valid
+OUT 0x52, R0       ; launch the SPI frame
+POLL: IN R2, 0x51  ; read status
+AND R2, R2, R3     ; isolate RX-valid
+BEQ POLL           ; repeat while RX-valid is zero
+IN R1, 0x53        ; read received byte and clear RX-valid
+HLT
+```
+
+In the dashboard, the simulated slave response is configurable. This
+demonstrates the CPU-to-bus-to-peripheral transaction and the serial pin
+timing in RTL simulation. It does not replace testing with a physical slave.
+
+### 6.5 SPI demonstrations
+
+Six assembly examples are included:
+
+1. **One-byte exchange** — transmit `0xA6`, wait for `RX-valid`, read one reply.
+2. **Slower clock** — set divider `3` for an easier-to-inspect waveform.
+3. **Two transfers** — read each response before starting the next transfer.
+4. **Reply validation** — compare the received byte and report pass/fail on LEDs.
+5. **Three-byte sequence** — send three frames and consume each response.
+6. **Clock change between transfers** — compare divider `0` and divider `3`.
+
+The SPI-specific testbenches check the master and the processor-to-SPI
+integration. See [`doc/spi.md`](doc/spi.md) for additional protocol details.
+
+## 7. Development process
+
+The implementation was built up from the frozen specification and verified
+in layers:
+
+1. **Translate requirements:** record the instruction fields, reset behavior,
+   architectural state, module ports, and trace contract.
+2. **Implement leaf modules:** develop the PC, instruction memory/decoder,
+   register file, ALU/flags, data memory, and I/O bus.
+3. **Integrate the CPU:** connect operand selection, writeback, control,
+   branch behavior, and instruction retirement.
+4. **Run integration programs:** compare the RTL retirement trace with the
+   Python reference simulator for directed assembly programs.
+5. **Add SPI at the I/O boundary:** introduce the memory-mapped master and
+   optional SPI wrapper while retaining baseline top-level ports.
+6. **Build the dashboard flow:** use the project assembler and Icarus to run
+   the real RTL and show state, traces, and VCD-derived waveforms.
+7. **Investigate failures:** use unit-test output, trace diffs, and waveform
+   inspection to locate and correct defects.
+
+### Key design decisions
+
+| Decision | Reason |
+| --- | --- |
+| Use `FETCH`, `EXECUTE`, and `HALT` states | Separates instruction fetch from architectural commit and provides a stable state while I/O is waiting. |
+| Hold PC/current instruction through a wait | Keeps the port request and operands stable until the peripheral reports ready. |
+| Retire in the successful execute cycle | Makes the retirement trace correspond to the same instruction and state update. |
+| Keep SPI behind the existing I/O interface | Allows software control without adding instructions or changing baseline wrapper ports. |
+| Keep SPI optional with `SPI_ENABLE` | Preserves a baseline top while providing a separate top with serial pins. |
+| Compare full retirement traces | Detects divergence at the instruction where PC, writeback, memory, flags, or retirement first differs. |
+
+The local Python assembler/reference simulator generates expected
+conformance behavior. Because it is a shared project dependency, a common
+mistake in both reference and RTL assumptions remains a possible source of
+false agreement.
+
+## 8. Module-by-module implementation
+
+| Module | Responsibility |
+| --- | --- |
+| `prog_counter` | 9-bit PC reset, hold, increment, and jump/branch target load |
+| `instr_memory` | 512 × 16-bit instruction image |
+| `instr_decoder` | Combinational instruction-field extraction |
+| `register_file` | Eight 8-bit registers, two combinational read ports, one synchronous write port |
+| `alu` | Arithmetic, logic, comparisons, shifts, and flag calculation |
+| `flags_reg` | Resettable `{Z,N,C,V}` architectural flags |
+| `data_memory` | 256 × 8-bit data RAM |
+| `control_unit` | FSM, branch control, instruction commit, I/O wait behavior |
+| `dsd8_cpu` | Datapath integration, writeback, I/O qualification, retirement fields |
+| `io_bus` | Board, simulation-peripheral, and optional SPI decode plus ready routing |
+| `spi_master` | SPI divider, status/data registers, transmit/receive shifting, serial pins |
+| `dsd8_system` | CPU, memories, I/O, display, simulation peripherals, optional SPI instance |
+| `dsd8_top` | Baseline processor wrapper with SPI disabled |
+| `dsd8_spi_top` | SPI-enabled wrapper with exposed MISO/MOSI/SCLK/CS_n |
+
+The RTL is under [`rtl/`](rtl/). The unit and integration benches are under
+[`tb/`](tb/); the assembly regression suite is under
+[`tests/conformance/`](tests/conformance/).
+
+## 9. Instruction execution and timing
+
+Ordinary instructions follow a fetch/execute cycle pair. The PC holds the
+current address until the execute cycle commits. A simple addition program
+demonstrates register writeback, flags, I/O, and halt:
 
 ```asm
 ; Add 7 and 5, then display 12 on the LEDs.
@@ -239,248 +380,237 @@ OUT 0x02, R2
 HLT
 ```
 
-| Instruction | Architectural effect | Base cycles |
+| Instruction | Commit effect | Typical cycles |
 | --- | --- | ---: |
-| `LDI R0, 7` | `R0 ← 0x07`; advance PC. | 2 |
-| `LDI R1, 5` | `R1 ← 0x05`; advance PC. | 2 |
-| `ADD R2, R0, R1` | `R2 ← 0x0C`; update arithmetic flags. | 2 |
-| `OUT 0x02, R2` | Write `0x0C` to LEDs when the I/O bus is ready. | 2 if immediately ready |
-| `HLT` | Retire the halt instruction; enter the halted state. | 2 |
+| `LDI R0, 7` | `R0 ← 0x07`; PC advances | 2 |
+| `LDI R1, 5` | `R1 ← 0x05`; PC advances | 2 |
+| `ADD R2, R0, R1` | `R2 ← 0x0C`; arithmetic flags update | 2 |
+| `OUT 0x02, R2` | LED port receives `0x0C` when ready | 2 plus wait cycles if any |
+| `HLT` | Retire once; enter `HALT`; PC holds | 2 |
 
-The dashboard capture shows 10 captured processor cycles, five retired
-instructions, and final register values `R0=0x07`, `R1=0x05`, and `R2=0x0C`.
-This is a cycle-model result from RTL simulation, not an FPGA benchmark.
+The dashboard capture of this program recorded 10 processor cycles and five
+retired instructions. The cycle count is an RTL simulation result, not a
+measured board frequency or performance benchmark.
 
-## SPI add-on
+### Timing diagram: an I/O request with wait states
 
-The SPI master is a memory-mapped peripheral connected to the existing I/O
-subsystem. Assembly programs access it through normal `IN` and `OUT`
-instructions; software does not manually toggle the serial pins.
+![Multi-cycle timing diagram showing the CPU holding an I/O request until ready](report/images/io-wait-timing.svg)
 
-### Register map
+*Figure 2 — While `io_ready=0`, the FSM remains in `EXECUTE` and the current
+instruction/request are held. When ready becomes high, the request commits
+and the instruction retires once.*
 
-| Port | Access | Function |
+## 10. Reported bugs and resolutions
+
+| Observed issue | Root cause | Resolution |
 | --- | --- | --- |
-| `0x50` | Read/write | Clock divider; reset value is zero. Divider writes wait until the current transfer is idle. |
-| `0x51` | Read | Status: bit 0 is `busy`; bit 1 is `RX-valid`; bits 7:2 read as zero. |
-| `0x52` | Write | Start an eight-bit, full-duplex transfer with the written byte. |
-| `0x53` | Read | Return the received byte and clear `RX-valid`. Reads without valid data return zero. |
+| ALU testbench did not compile in the selected Icarus Verilog mode. | The testbench selected a bit directly from a function-call result. | Store the function result in a temporary vector, then select the bit. |
+| RTL conformance generated an empty trace despite successful compilation. | The runner relied on hierarchical parameter overrides for image/trace paths that did not take effect as intended. | Stage each program as `program.hex` in its isolated test working directory. |
+| A generated not-taken branch test could fall into the failure path. | Taken and not-taken cases shared an incorrect control-flow template. | Separate the paths so a wrongly taken branch reaches an explicit failure marker. |
+| PC-wrap test halted before reaching address `0x1FF`. | Padding counted a comment as an instruction even though comments are ignored by the assembler. | Pad based on actual assembled instruction words. |
+| A multi-cycle I/O request needed stable behavior during peripheral delay. | The CPU and I/O bus must agree on when an instruction is ready to commit. | Keep the request active through the wait and assert retirement only when ready. |
 
-### Pin behavior and software sequence
+The first four entries are documented in [`doc/bug_log.md`](doc/bug_log.md).
+Repair durations were not measured and are not invented here.
 
-- **Mode 0:** SCLK idles low and the master samples MISO on rising edges.
-- **MSB first:** the most-significant bit is transmitted first.
-- **One byte per frame:** chip select (`CS_n`) is asserted low for the
-  eight-bit transfer, then deasserted.
-- **Clock rate:** each SCLK half-period is `divider + 1` processor-clock
-  cycles. For divider `3`, one frame takes about 64 processor clocks at the
-  SPI pins.
-- **Single-byte receive buffer:** there is no FIFO. A new transmit write
-  waits only while the master is busy, then clears RX-valid and discards any
-  unread reply. Read `0x53` before starting the next frame to preserve it.
+## 11. Testbench design strategy
 
-The software transaction is: optionally set the divider at `0x50`, write a
-byte to `0x52`, poll status at `0x51` until bit 1 is set, then read the result
-from `0x53`. Because SPI is full-duplex, the received byte is clocked in while
-the transmitted byte is being clocked out.
+Verification combines focused module checks with whole-program checks:
 
-The dashboard's simulated slave supplies configurable MISO data for
-demonstrations. That exercises the RTL in simulation; it does not mean a
-physical SPI device or FPGA has been tested.
+1. **Unit benches:** test a module's reset, combinational behavior, state
+   updates, and boundary conditions.
+2. **CPU/top integration benches:** exercise instruction flow, architectural
+   state updates, retirement, and board-level output behavior.
+3. **SPI benches:** check divider timing, Mode 0 edges, MSB-first order,
+   status, backpressure, received data, and RX-valid clearing.
+4. **Conformance regressions:** assemble programs, generate reference traces,
+   run the RTL harness, and compare the retirement traces.
+5. **Dashboard tests:** validate API routes, supplied examples, simulator
+   outputs, configurable SPI response handling, and waveform results.
+6. **Lint:** check both baseline and SPI-enabled top-level RTL hierarchies.
 
-### Included SPI programs
+### Selected coverage evidence
 
-1. **One-byte exchange** — transmit `0xA6`, wait for `RX-valid`, and read the
-   reply.
-2. **Slower clock** — use divider `3` to make the waveform easier to inspect.
-3. **Two transfers** — send two bytes, consuming each reply before the next
-   transfer.
-4. **Reply validation** — compare the received value with `0x3C` and show a
-   pass/fail marker on the LEDs.
-5. **Three-byte sequence** — send three bytes and read each response in turn.
-6. **Clock change between transfers** — compare frames at divider values `0`
-   and `3`.
+- The instruction decoder bench checks all **65,536** possible 16-bit words
+  and their field slices.
+- The ALU bench checks directed vectors and **10,000 seeded operand pairs**
+  over eight operations (**80,000 operation checks**).
+- The PC tests cover reset, hold, increment, target load, and wrap at
+  `0x1FF`.
+- Assembly cases exercise loads/stores, arithmetic/flags, branches, loops,
+  board I/O, unmapped ports, wait states, and longer programs.
+- SPI checks cover serial edge behavior and the memory-mapped processor path.
 
-### SPI assembly example
+These are simulation checks; they do not constitute formal verification.
+The detailed test plan and risk notes are in
+[`doc/verification_report.md`](doc/verification_report.md).
 
-This example sends `0xA6`, waits until status bit 1 reports a received byte,
-then reads that byte into `R1`:
+## 12. Results on our testbenches
 
-```asm
-LDI R0, 0xA6       ; transmit byte
-LDI R3, 0x02       ; mask for RX-valid (status bit 1)
-OUT 0x52, R0       ; start a full-duplex transfer
-POLL: IN R2, 0x51  ; read SPI status
-AND R2, R2, R3     ; isolate RX-valid
-BEQ POLL           ; repeat while RX-valid is zero
-IN R1, 0x53        ; read received byte and clear RX-valid
-HLT
-```
+| Command/check | Result | What it establishes |
+| --- | ---: | --- |
+| `python scripts/run_unit_tests.py` | **13 / 13 passed** | All discovered local Verilog unit/integration benches passed, including SPI master/top benches. |
+| `python scripts/run_conformance.py` | **45 / 45 passed** | Locally authored assembly programs matched the reference retirement traces. |
+| `python -m unittest dashboard.test_server` | **12 / 12 passed** | Dashboard API, examples, RTL simulation paths, SPI reply/frame handling, and waveform-related checks passed. |
+| `make lint` | **Clean** | Verilator lint completed for the baseline and SPI-enabled tops with no warnings. |
 
-The SPI shifter runs while the CPU executes the polling loop. The status read
-is immediately available; if the received byte is not ready yet, the `AND`
-sets `Z=1` and `BEQ` branches back to `POLL`. Once `RX-valid` is one, the
-branch falls through, and reading `0x53` consumes the single-byte result.
-The demonstration dashboard supplies the MISO response; a hardware build
-needs an SPI slave connected to the wrapper pins.
+The 45 programs include 40 locally authored T01–T40-style cases, two worked
+examples, and three smoke programs. These are our local regressions, not the
+official course test binaries or golden traces.
 
-See [`doc/spi.md`](doc/spi.md) for additional register and verification
-details.
+## 13. Results on external testbenches
 
-## Dashboard and screenshots
+No instructor-supplied official testbench package, official golden traces,
+or other team's testbench was available in the checked-out project when
+these results were recorded. Therefore:
 
-The dashboard is served locally by Flask. It can load a supplied example or
-user-written assembly, assemble it, run the actual RTL, and show results from
-that run. The waveform viewer reads generated VCD data; its trace slider
-selects a captured cycle for inspection.
+- **Official instructor suite:** not run; no pass claim is made.
+- **Other team's testbench:** not available; no comparison result is claimed.
+- **Physical FPGA / hardware SPI:** not tested.
+- **ModelSim / EDA Playground:** not used to produce the results above.
 
-The workbench contains **19 core examples** and the **six SPI examples** listed
-above. The interface includes:
+When external tests become available, run them independently and record the
+tool version, test source, inputs, and result. Do not treat the local
+reference-model regression as a substitute for an official suite.
 
-- Assembly editor and assembler output.
-- Run status, halted state, cycle count, and retired-instruction count.
-- Register, flag, I/O, and instruction-trace views.
-- Memory transactions in the cycle trace and the **Memory** waveform preset.
-- SPI observer with a simulated slave reply, the latest frame's sampled
-  bits, and CPU readback.
-- Signal presets and a waveform viewer; GTKWave can optionally open the VCD.
+## 14. Performance, CPI and bottlenecks
 
-### How to read the dashboard
+### Cycle-level estimates
 
-- **Memory access** appears in the cycle trace and the **Memory** waveform
-  preset. The dashboard API still exposes the assembled image and final data
-  memory for programmatic inspection.
-- **Processor state** shows the architectural registers and flags at the
-  selected trace cycle. Moving the cycle slider changes which captured point
-  is displayed; it does not rerun or step the CPU.
-- **Instruction trace** records retirement from the RTL. A typical
-  non-stalling instruction appears across fetch and execute; an I/O wait can
-  keep the same instruction in execute for extra cycles.
-- **Waveforms** are parsed from the RTL-generated VCD for the run. Presets
-  focus the displayed signals; the SPI preset shows the serial pins.
-- **SPI observer** summarizes the latest byte frame from that simulation. Its
-  configurable slave reply is simulation stimulus, not a physical device.
-  Try **Clock change between transfers** to compare dividers 0 and 3, or
-  **Reply validation** with `0x3C` / `0x5A` to show LEDs `0xA5` / `0xEE`.
+- A typical instruction takes a `FETCH` and an `EXECUTE` cycle: a minimum
+  baseline of approximately **2 processor clocks per retired instruction**
+  when no I/O wait is involved.
+- `IN` and `OUT` can remain in `EXECUTE` while `io_ready=0`; each wait cycle
+  increases the instruction's actual cycles.
+- One SPI byte requires 16 SCLK half-periods. With divider `D`, the serial
+  frame takes approximately **`16 × (D + 1)` processor clocks at the pins**.
+  This is 16 clocks for divider 0 and 64 clocks for divider 3, not including
+  software instructions that poll and read the peripheral.
+- The addition demo completes in 10 cycles for five retired instructions
+  (2.0 cycles per retired instruction for that run). This is a measured
+  simulation count for that specific program, not a general clock-frequency
+  or hardware throughput claim.
 
-### Write and run an assembly program
+### Bottlenecks and future improvements
 
-![Workbench running the addition example in the RTL](report/images/program-workbench.png)
+| Current limitation | Possible improvement | Trade-off |
+| --- | --- | --- |
+| Two-phase multi-cycle core | Pipeline the datapath | Higher throughput, but adds hazards, forwarding, branch flushes, and more verification complexity |
+| Software-polled SPI | Add interrupt support | Less busy-waiting, but requires CPU-visible interrupt architecture and new tests |
+| One-byte RX storage | Add small TX/RX FIFOs | Supports queued frames, but requires overflow/backpressure semantics and additional RTL |
+| Simulation-only memory initialization evidence | Synthesize and test on the target FPGA | Confirms actual memory mapping, reset, timing, and board behavior |
+| No measured maximum clock or external-device throughput | Add timing constraints and board-level measurement | Requires the target board, pin constraints, and electrical measurements |
 
-### Inspect the result and instruction timing
+No measured FPGA frequency, silicon/board CPI, gate count, power, or synthesis
+result is claimed in this project README.
 
-The addition example loads `7` and `5`, adds them into `R2`, writes the result
-to the LED I/O port, and halts. Its final register state shows `R2 = 0x0C`.
-The trace shows fetch and execute cycles and instruction retirement.
+## 15. Key takeaways and lessons learned
 
-| Final processor state | Cycle-by-cycle trace |
+- **Interfaces matter:** frozen ports make parallel module work possible, but
+  every block must agree on signal direction, timing, reset, and meaning.
+- **A compile is not proof:** a test can compile and still produce an empty
+  trace or fail to exercise its intended case.
+- **Layered verification is practical:** unit tests localize leaf-module
+  errors; full retirement traces reveal integration errors across PC,
+  control, writeback, memory, and I/O.
+- **Handshake timing is behavior:** holding a request until ready and
+  retiring exactly once are part of correctness, not implementation details.
+- **Waveforms need context:** the SPI clock and data lines are most useful
+  when viewed alongside the transmitted/received bytes and frame boundaries.
+- **State limitations honestly:** simulation cannot establish official-suite
+  equivalence, FPGA timing, or physical peripheral compatibility.
+
+For the assessed team reflection, each member should add a personal
+contribution, one debugging challenge, and one lesson learned. This README
+does not guess at individual experiences.
+
+## 16. Dashboard, screenshots and demonstrations
+
+The local Flask dashboard assembles source programs, invokes Icarus Verilog
+on the RTL, and presents captured results. It is **not** a JavaScript CPU
+emulator. The cycle slider selects a point in the recorded simulation; it
+does not rerun or single-step the processor.
+
+The workbench provides 19 core examples and six SPI examples. Its pages
+include an assembly editor, run status, cycle and retirement counts, register
+and flag state, instruction trace, instruction/data memory information, SPI
+frame observation, and a VCD-derived waveform viewer.
+
+### Figure 3 — Dashboard
+
+![DSD-8 Processor dashboard landing page](report/images/dashboard-home.png)
+
+*Project dashboard and navigation to the architecture, workbench, execution,
+waveforms, memory, SPI, and verification sections.*
+
+### Figure 4 — Assembly workbench
+
+![Assembly workbench running the addition example in the Verilog RTL](report/images/program-workbench.png)
+
+*The workbench running the add-and-display program through the RTL simulation
+path.*
+
+### Figure 5 — Final state and cycle trace
+
+| Final register state | Cycle-by-cycle instruction trace |
 | --- | --- |
-| <img src="report/images/processor-state-final.png" width="440" alt="Final registers after addition: R0 7, R1 5, R2 12"> | <img src="report/images/instruction-trace-final.png" width="440" alt="Fetch and execute trace for the addition example"> |
+| <img src="report/images/processor-state-final.png" width="460" alt="Final register values for the addition example: R0 equals 7, R1 equals 5, and R2 equals 12"> | <img src="report/images/instruction-trace-final.png" width="460" alt="RTL instruction trace showing fetch and execute cycles for the addition program"> |
 
-### Observe an SPI frame
+*The simulation ends with `R0=0x07`, `R1=0x05`, and `R2=0x0C`. The trace
+shows the captured instruction execution and retirement.*
 
-The following captures from an earlier dashboard version show a simulated exchange of `0xA6` with a configured
-reply of `0x5A`, and the corresponding pin waveforms.
+### Figure 6 — SPI exchange and pin waveform
 
-| SPI transaction observer | SPI pin waveform |
+| SPI frame observer | SPI pin waveform |
 | --- | --- |
-| <img src="report/images/spi-exchange.png" width="440" alt="SPI observer showing transmitted A6 and received 5A"> | <img src="report/images/spi-waveform-labeled.png" width="440" alt="Labeled Clock, MOSI, MISO, SCLK, and CS_n traces"> |
+| <img src="report/images/spi-exchange.png" width="460" alt="SPI observer showing transmit byte A6, simulated receive byte 5A, and an eight-bit frame"> | <img src="report/images/spi-waveform-labeled.png" width="460" alt="Waveforms with labels for Clock, MOSI, MISO, SCLK, and active-low chip select"> |
 
-The screenshots are stored in [`report/images/`](report/images/). The
-standalone [project report](report/report.html) includes architecture and
-timing illustrations, development notes, verification results, performance
-discussion, references, and a team video checklist.
+*The shown simulation sends `0xA6`, receives the configured simulated
+response `0x5A`, clocks eight bits, and releases chip select. The captures
+come from an earlier dashboard version; they illustrate the RTL run, while
+the current dashboard layout may differ.*
 
-## Repository map
+The image files are in [`report/images/`](report/images/). The full
+[HTML project report](report/report.html) includes further diagrams,
+verification discussion, references, performance analysis, and a video
+outline.
 
-```text
-rtl/                   Processor modules, I/O bus, SPI master, and wrappers
-tb/                    Self-checking Verilog unit/integration testbenches
-sim/                   Reference simulation peripheral models
-tools/                 Python assembler and reference simulator
-tests/conformance/     Worked examples, smoke programs, local assembly regression
-scripts/               Unit-test, conformance, lint, and hook scripts
-dashboard/             Flask API, browser UI, and dashboard tests
-doc/                   Design, verification, SPI, and bug-log documents
-report/                HTML project report and dashboard screenshots
-server.py              Local dashboard server entry point
-requirements.txt       Python package requirements (Flask)
-Makefile               lint, test, conformance, and combined targets
-```
+## 17. Getting started
 
-### Key source files
-
-- [`rtl/dsd8_cpu.v`](rtl/dsd8_cpu.v) — CPU datapath and I/O interface.
-- [`rtl/control_unit.v`](rtl/control_unit.v) — multi-cycle control FSM.
-- [`rtl/io_bus.v`](rtl/io_bus.v) — board/peripheral address decode and
-  ready-handshake routing.
-- [`rtl/spi_master.v`](rtl/spi_master.v) — SPI registers, serializer,
-  deserializer, and pin timing.
-- [`rtl/dsd8_spi_top.v`](rtl/dsd8_spi_top.v) — wrapper that enables and
-  exposes the SPI add-on.
-- [`tb/tb_dsd8.v`](tb/tb_dsd8.v) — course-style CPU conformance harness;
-  preserve its specified interface when extending the RTL.
-- [`tools/dsd8asm.py`](tools/dsd8asm.py) and
-  [`tools/dsd8sim.py`](tools/dsd8sim.py) — assembler and reference simulator.
-- [`dashboard/trace_tb.v`](dashboard/trace_tb.v) — dashboard RTL simulation
-  harness and simulated SPI slave.
-
-## Requirements and setup
-
-### Required tools
+### 17.1 Requirements
 
 - Python 3.
-- Flask from `requirements.txt`.
+- Flask, installed from `requirements.txt`.
 - Icarus Verilog (`iverilog` and `vvp`) for RTL simulation and dashboard runs.
+- Optional: Verilator for lint, GNU Make for convenience targets, and
+  GTKWave for external waveform viewing.
 
-### Optional tools
+### 17.2 Install and start the dashboard
 
-- Verilator for RTL linting.
-- GNU Make to use the convenience targets in the `Makefile`.
-- GTKWave to view generated VCD files in a dedicated waveform application.
-
-Install the Python dependency from the project root:
+From the project root:
 
 ```powershell
 python -m pip install -r requirements.txt
+python server.py
 ```
 
-The RTL tools are separate system programs; make sure `iverilog` and `vvp` are
-available on `PATH`. If using the lint target, also make `verilator` available.
-On Windows, the lint script requires a shell environment that can run its
-POSIX shell commands, such as Git Bash or WSL.
+Then open [http://127.0.0.1:8000](http://127.0.0.1:8000), choose an example,
+and run the RTL simulation.
 
-To let the dashboard find GTKWave when it is not on `PATH`, configure the
-executable before launching the server:
+If GTKWave is not available on `PATH`, set its executable before starting
+the server:
 
 ```powershell
 $env:GTKWAVE_EXECUTABLE = "C:\Program Files\GTKWave\bin\gtkwave.exe"
 ```
 
-Use the actual installation path on your computer.
+Use the actual installation path on the computer running the dashboard.
+GTKWave is optional; the dashboard waveform view uses generated VCD data.
 
-## Run the dashboard
+### 17.3 Assemble and run the reference simulator
 
-From the project root:
-
-```powershell
-python server.py
-```
-
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Choose an example or
-write assembly, then run it. A successful RTL run populates the cycle trace,
-processor state, memory views, SPI observer, and waveform viewer.
-
-The dashboard requires Icarus Verilog for the RTL run. GTKWave is optional and
-is used only when opening a generated waveform externally. The dashboard
-retains VCD data for recent runs in its local cache; VCDs are generated
-simulation artifacts, not saved CPU state.
-
-## Assemble and inspect a program from the command line
-
-The assembler converts an `.asm` source file into a `$readmemh`-format hex
-image. The Python simulator can then produce a reference retirement trace and
-final architectural state:
+The assembler creates a `$readmemh`-format image; the Python simulator
+generates a **reference** trace and final architectural state:
 
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null
@@ -488,218 +618,59 @@ python tools\dsd8asm.py dashboard\examples\addition.asm -o build\addition.hex --
 python tools\dsd8sim.py build\addition.hex --trace build\addition.trace --state-out build\addition-state.json
 ```
 
-The Python simulator is the **reference model**, not an RTL run. To verify the
-Verilog implementation against that model, run
-`python scripts/run_conformance.py` as described below, or use the dashboard,
-which compiles and runs the RTL.
+This command runs the Python reference model, not the Verilog RTL. Use the
+conformance runner or the dashboard for RTL execution.
 
-## Build and verification
-
-Run the focused local checks from the project root:
+### 17.4 Run verification
 
 ```powershell
-python scripts/run_unit_tests.py
-python scripts/run_conformance.py
+python scripts\run_unit_tests.py
+python scripts\run_conformance.py
 python -m unittest dashboard.test_server
 ```
 
-Lint both processor wrappers with:
+Lint both top-level configurations with:
 
 ```text
 make lint
 ```
 
-The Makefile also provides `make test`, `make conformance`, and `make all`
-(`lint`, unit tests, and conformance). These targets need the corresponding
-external tools described above.
+The Makefile also provides `make test`, `make conformance`, and `make all`.
+On Windows, the lint script requires a POSIX-compatible shell such as Git
+Bash or WSL, along with Verilator.
 
-### Verification strategy
+## 18. Repository layout
 
-1. **Unit benches** check individual modules, including arithmetic, register
-   storage, instruction decoding, flags, PC behavior, memories, control, and
-   I/O.
-2. **Integration benches** exercise the processor, baseline top, and SPI
-   wrapper.
-3. **Assembly conformance** assembles each case, runs the Python reference
-   model and RTL harness, then compares retirement traces.
-4. **Dashboard tests** check API behavior, examples, simulation outputs,
-   configurable SPI response handling, and waveform signals.
-5. **Lint** checks the baseline and SPI-enabled RTL hierarchies with Verilator.
+```text
+rtl/                   Processor datapath, control, memories, I/O and SPI RTL
+tb/                    Self-checking module and integration testbenches
+sim/                   Simulation peripheral models
+tools/                 DSD-8 assembler and Python reference simulator
+tests/conformance/     Worked examples, smoke programs and local regressions
+scripts/               Test runners, lint script and development helpers
+dashboard/             Flask API, browser UI, examples and dashboard tests
+doc/                   Design, verification, SPI and bug-log documents
+report/                HTML project report and dashboard evidence images
+server.py              Local dashboard entry point
+requirements.txt       Python dependencies
+Makefile               lint, test, conformance and combined targets
+CONTRIBUTING.md        Contribution workflow
+```
 
-### Recorded local results
+Useful project documents:
 
-The project report records these completed local runs:
-
-| Check | Result |
-| --- | ---: |
-| RTL unit benches | 13 / 13 passed |
-| Locally authored conformance programs | 45 / 45 passed |
-| Dashboard tests | 12 / 12 passed |
-| Verilator lint on baseline and SPI tops | Passed with no warnings |
-
-The 45 conformance cases consist of 40 locally authored T01–T40-style
-programs, two worked examples, and three smoke programs. They are **not** the
-instructor's official test suite. See the [verification report](doc/verification_report.md)
-for test coverage and known risks.
-
-## Verification coverage
-
-The local checks are layered so failures can be localized before relying on
-long programs:
-
-| Layer / test area | Representative checks |
-| --- | --- |
-| Decoder | Exhaustively checks all 65,536 possible 16-bit instruction words and the decoded field slices. |
-| ALU | Directed arithmetic/logic/shift vectors plus 10,000 seeded operand pairs across eight operations (80,000 operation checks). |
-| Registers and flags | Reset values, enabled writes/updates, disabled holds, both register read ports, and specified same-cycle read/write behavior. |
-| PC and memories | PC reset, hold, increment, target load and wrap at `0x1FF`; data-memory initialization and boundary-address read/write behavior. |
-| Control and CPU | Main opcode controls, conditional branches, instruction retirement, I/O wait behavior, and halt. |
-| I/O bus | Switch/button reads, LED/display writes, peripheral forwarding, ready stalls, and unmapped-port behavior. |
-| SPI master | Divider timing, Mode-0 edge behavior, bit order, busy/RX-valid status, backpressure, received data, and RX-valid clearing. |
-| SPI integration | A processor program accesses the memory-mapped registers through `dsd8_spi_top` while a testbench supplies MISO data. |
-| Assembly conformance | Compares instruction-retirement traces from the RTL harness against the Python reference simulator. |
-| Dashboard | API and examples, simulation outputs, configurable SPI response, transfer frames, and waveform signal data. |
-
-The ALU's seeded random checks supplement directed boundary-value tests; they
-are finite simulation, not formal verification. The local reference model is
-also a shared assumption: if the assembler and simulator contain the same
-mistake, a trace comparison could fail to expose it. The course-provided
-official T01–T40 source programs and their golden traces were not present in
-this checkout.
-
-## Development and debugging approach
-
-The implementation was developed and verified in layers:
-
-1. Translate the course specification into an ISA, interface, and control
-   contract.
-2. Implement and unit-test leaf RTL modules.
-3. Integrate the datapath and FSM into the CPU and system wrappers.
-4. Compare assembly-level RTL retirement traces with the reference simulator.
-5. Add SPI as an optional I/O-bus peripheral without changing the baseline
-   wrapper interface.
-6. Connect the assembler and Icarus simulation flow to the browser dashboard.
-7. Use simulation traces and VCD waveforms to inspect failures and explain
-   timing.
-
-The local bug log records concrete examples: an Icarus Verilog testbench
-syntax incompatibility, a conformance runner that compiled but generated an
-empty trace, branch-test control-flow mistakes, and a program-counter wrap
-test padded to the wrong instruction count. See [`doc/bug_log.md`](doc/bug_log.md)
-for root causes and fixes.
-
-| Observed issue | Root cause | Resolution |
-| --- | --- | --- |
-| ALU testbench did not compile in the selected Icarus Verilog mode. | The testbench selected a bit directly from a function-call result. | Store the function result in a temporary vector, then select the bit. |
-| RTL conformance produced an empty trace even though compilation completed. | The runner expected hierarchical parameter overrides for image and trace paths that did not take effect as intended. | Stage each program as `program.hex` in an isolated run directory, matching the harness defaults. |
-| A generated not-taken branch test could reach the failure path. | The taken and not-taken test templates shared incorrect control flow. | Separate the paths so a wrongly taken branch goes to an explicit failure marker. |
-| PC-wrap test halted before address `0x1FF`. | Padding counted a comment as an instruction even though the assembler ignores comments. | Pad the image by actual assembled instruction words. |
-
-These are examples from the project's local bring-up log, not a claim that
-every possible defect has been found. Repair durations were not measured.
-
-## Key takeaways
-
-- **Write down interfaces before parallel implementation.** Fixed module
-  ports and an agreed control/retirement contract made separately tested
-  modules easier to integrate.
-- **A successful compile is only the first check.** The empty-trace bug
-  demonstrated why verification should inspect generated outputs and compare
-  meaningful behavior, not stop at an exit code.
-- **Test small blocks and whole programs.** Unit benches isolate arithmetic,
-  flags, storage, and handshake behavior; trace-based programs reveal faults
-  that appear only across several integrated instructions.
-- **Handshake timing is part of the design.** An I/O value alone does not
-  prove a peripheral is correct; the request must remain stable until ready,
-  and retirement must occur once.
-- **Use the right evidence for each claim.** RTL simulation supports
-  functional behavior for the tested cases; it cannot establish FPGA timing,
-  physical pin behavior, or equivalence to an unavailable official suite.
-
-## Performance and improvement opportunities
-
-- **Core throughput:** the simple `FETCH` / `EXECUTE` flow requires about two
-  processor clock cycles for a typical instruction when no I/O wait is
-  involved. This is a cycle-count estimate from the RTL control structure,
-  not a measured FPGA clock frequency.
-- **Peripheral wait states:** an I/O instruction remains in `EXECUTE` while
-  `io_ready` is low. The instruction's PC and request remain stable; it
-  retires once when the peripheral accepts/completes the request.
-- **SPI pin transfer time:** one eight-bit frame contains 16 SCLK half-periods.
-  At divider `D`, the pin-level frame takes `16 × (D + 1)` processor clocks:
-  16 clocks for divider `0`, 64 for divider `3`. Software polling and other
-  I/O instruction overhead add to the full program's execution time.
-- **Polling cost:** SPI has no interrupt or DMA path, so the example program
-  spends processor cycles checking RX-valid. An interrupt-capable peripheral
-  could let the CPU perform other work during a transfer, but would require
-  new architectural and verification work.
-- **Buffer capacity:** the SPI master has a single-byte RX buffer. A small
-  FIFO would support queued or burst transfers but would add storage,
-  overflow behavior, and more test cases.
-- **Core throughput:** pipelining could raise instruction throughput, but
-  introduces data/control hazards, forwarding, and branch-flush behavior.
-  That is beyond this deliberately small multi-cycle implementation.
-- **FPGA readiness:** confirm RAM initialization, constraints, clock timing,
-  pin assignments, and electrical setup/hold on the actual target board
-  before making hardware performance claims.
-
-## Results and limitations
-
-- **No official-suite claim:** the instructor's original test programs and
-  golden traces were not present in the checkout. Local conformance results
-  are not a substitute for them.
-- **No physical-hardware claim:** simulation does not establish FPGA timing,
-  board pin assignments, physical SPI setup/hold, or behavior of a real
-  peripheral.
-- **Reference-model risk:** conformance expected traces are produced by the
-  project's Python assembler/reference simulator, so shared assumptions can
-  conceal an error.
-- **Memory initialization:** data RAM is initialized for simulation; the
-  target FPGA's initialization behavior must be confirmed.
-- **SPI polling and buffering:** software polls status, and the master has a
-  single-byte RX buffer rather than a FIFO. The CPU can wait during peripheral
-  accesses.
-- **Video and contribution record:** the separate report identifies the
-  required team video and individual task mapping as items for the team to
-  complete; this README does not invent individual contributions.
-
-## Troubleshooting
-
-| Symptom | Likely cause | What to check |
-| --- | --- | --- |
-| Dashboard reports that Flask is unavailable. | Flask is not installed in the active Python environment. | From the project root, run `python -m pip install -r requirements.txt` using the same Python that will run `server.py`. |
-| RTL simulation cannot find `iverilog` or `vvp`. | Icarus Verilog is not installed or its binary folder is not on `PATH`. | Confirm both commands work in the terminal before starting a dashboard run or the test suites. |
-| GTKWave does not open from the dashboard. | GTKWave is optional and may not be discoverable by its command name. | Add it to `PATH` or set `GTKWAVE_EXECUTABLE` to the installed executable path before starting `server.py`. |
-| `make lint` fails in Windows PowerShell. | The lint target invokes a POSIX shell script. | Run it from Git Bash or WSL with GNU Make and Verilator available. |
-| Data-memory entries remain zero after the addition example. | The example writes to the LED I/O port and never executes `ST`. | Check the register/LED result; data memory is separate from memory-mapped I/O. Use a store/load example to demonstrate data RAM. |
-| SPI status never reports a received byte. | The SPI example did not start, the wrong wrapper is selected, or the simulation response was not supplied. | Run an SPI example through the SPI-enabled RTL flow; confirm the transfer completes, `RX-valid` becomes 1, then read `0x53`. A real board also needs a connected slave. |
-| An assembly loop does not halt. | The branch condition or program path may keep returning to the loop. | Inspect the assembled listing and cycle-by-cycle RTL trace; verify the intended flag is set before the conditional branch. |
-
-## Team and project documents
-
-**Project team:** Khan Muhammad, Ali Hyder Khan, and Mohsin Ali Raza.
-
-- [HTML project report](report/report.html)
 - [Design report](doc/design_report.md)
 - [Verification report](doc/verification_report.md)
 - [SPI extension notes](doc/spi.md)
 - [Bug log](doc/bug_log.md)
-- [Contribution guide](CONTRIBUTING.md)
+- [HTML report](report/report.html)
 
-The README describes the implementation and how to run it. The standalone
-report is the longer presentation-style document, with illustrations,
-screenshots, test analysis, performance estimates, references, reflection,
-and the required-video checklist.
+## 19. References and remaining deliverables
 
-## References
-
-The course-provided DSD-8 project kickoff, processor specification, and
-architecture/toolchain guide are retained in the enclosing workspace folder,
-outside this source directory. The standalone [project report](report/report.html)
-lists those materials and the references used in its discussion.
+### Technical references
 
 - [Icarus Verilog documentation](https://steveicarus.github.io/iverilog/)
-  — Verilog compiler, simulator, and VCD generation.
+  — compiler, simulator, and VCD workflow.
 - [Verilator User's Guide](https://verilator.org/guide/latest/)
   — lint and RTL analysis.
 - [Flask documentation](https://flask.palletsprojects.com/en/stable/)
@@ -707,7 +678,25 @@ lists those materials and the references used in its discussion.
 - [Visual Studio Code documentation](https://code.visualstudio.com/docs)
   — editor and workspace tooling.
 - [GTKWave project page](https://gtkwave.sourceforge.net/)
-  — digital waveform viewer for VCD and related files.
+  — digital waveform viewer.
+- Course kickoff, DSD-8 processor specification, and architecture/toolchain
+  guide — course-provided project requirements; these files were kept outside
+  this source folder and are not included in the repository.
 
-ModelSim/Questa and EDA Playground are discussed in the project report as
-alternative tools; they were not used to generate the recorded test results.
+### Required team video
+
+The assignment requires a 5–10 minute video explaining system design and
+important results. The video is not attached in this repository yet. A useful
+outline is:
+
+1. Introduce the team, processor, and project goals.
+2. Walk through the architecture and one normal instruction.
+3. Run the addition example and show the result and instruction trace.
+4. Explain the SPI register map, polling sequence, and Mode 0 waveform.
+5. Summarize the local verification results and explain their limits.
+6. Have each member describe an individual contribution, challenge, and
+   lesson learned.
+
+Before final submission, add the video link/file, confirm the division of
+team responsibilities, and rerun the documented tests on the submission
+environment.
