@@ -149,7 +149,7 @@
     <div class="kicker">Digital System Design · Team Project</div>
     <h1>DSD-8 Processor<br>Implementation &amp; Verification Report</h1>
     <p>A report on the eight-bit multi-cycle processor, its memory-mapped SPI master extension, the development process, and the evidence collected from local RTL simulation.</p>
-    <div class="meta">Team: Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza</div>
+    <div class="meta">Team: Ali Hyder Khan · Khan Muhammad · Mohsin Ali Raza</div>
   </header>
 
   <div class="layout">
@@ -201,18 +201,18 @@
         <h2>Team responsibilities</h2>
         <div class="grid-3">
           <div class="card team-card">
-            <img class="team-photo" src="images/Khan_Muhammad.png" alt="Portrait of Khan Muhammad" loading="lazy">
-            <h4>Khan Muhammad</h4>
-            <p><strong>Member B · Datapath</strong></p>
-            <p>Register file, ALU operations, and architectural Z/N/C/V flags.</p>
-            <p class="small">Files: <code>register_file.v</code>, <code>alu.v</code>, <code>flags_reg.v</code></p>
-          </div>
-          <div class="card team-card">
             <img class="team-photo" src="images/Ali_Hyder_Khan.png" alt="Portrait of Ali Hyder Khan" loading="lazy">
             <h4>Ali Hyder Khan</h4>
             <p><strong>Member A · Fetch and decode</strong></p>
             <p>Program counter, instruction memory, and instruction-field decoding.</p>
             <p class="small">Files: <code>prog_counter.v</code>, <code>instr_memory.v</code>, <code>instr_decoder.v</code></p>
+          </div>
+          <div class="card team-card">
+            <img class="team-photo" src="images/Khan_Muhammad.png" alt="Portrait of Khan Muhammad" loading="lazy">
+            <h4>Khan Muhammad</h4>
+            <p><strong>Member B · Datapath</strong></p>
+            <p>Register file, ALU operations, and architectural Z/N/C/V flags.</p>
+            <p class="small">Files: <code>register_file.v</code>, <code>alu.v</code>, <code>flags_reg.v</code></p>
           </div>
           <div class="card team-card">
             <img class="team-photo" src="images/Mohsin_Ali_Raza.png" alt="Portrait of Mohsin Ali Raza" loading="lazy">
@@ -334,8 +334,8 @@ stat -top dsd8_top</pre>
         <h2>How the processor hardware is connected</h2>
         <p>Figure 2 follows the instruction and data paths in the RTL. The 9-bit PC addresses a combinational 512 × 16 instruction ROM. The decoded register indexes select values from an eight-register file. ALU results, RAM reads, immediates, and I/O read values are selected by the write-back path. The data-memory address and store data come from register-file read ports; the ALU is not the memory-address generator in this design.</p>
         <figure class="diagram">
-          <img src="images/processor-architecture.svg" alt="DSD-8 architecture: program counter, instruction ROM, decoder, register file, ALU, write-back, data RAM, control FSM, and memory-mapped I/O" loading="lazy">
-          <figcaption><strong>Figure 2 — DSD-8 baseline architecture.</strong> Solid blue arrows show instruction/data/address paths, dashed purple arrows show controller signals, and teal arrows show I/O routing. The optional SPI master sits behind the same I/O bus and is enabled only in the SPI wrapper.</figcaption>
+          <img src="images/dashboard-architecture.png" alt="DSD-8 dashboard architecture diagram showing the program counter, instruction memory, decoder, register file, ALU, flags, data memory, control unit, I/O bus, and SPI master" loading="lazy">
+          <figcaption><strong>Figure 2 — DSD-8 baseline architecture and memory-mapped I/O.</strong> Solid blue arrows show data/address paths, dashed purple arrows show control, and teal arrows show I/O routing. The optional SPI master is selected behind the same I/O bus and is enabled only in the SPI wrapper.</figcaption>
         </figure>
         <h3>Module responsibilities</h3>
         <table>
@@ -507,7 +507,7 @@ HLT</pre>
       <section id="visual-evidence">
         <span class="section-no">11 · Figures &amp; simulation evidence</span>
         <h2>Captured results from the local dashboard</h2>
-        <p>The earlier sections first explained the architecture, ISA, cycle behavior, and SPI pin protocol. Figures 9–14 are then evidence from actual dashboard runs: the UI, the addition program's state/trace, and the simulated SPI transaction. Select a screenshot to view its full size.</p>
+        <p>The earlier sections first explained the architecture, ISA, cycle behavior, and SPI pin protocol. Figures 9–14 are fresh captures of the local dashboard after successful RTL runs: the UI, the addition program's state/trace, and the simulated SPI transaction. Select a screenshot to view its full size.</p>
         <div class="evidence-grid">
           <figure class="evidence-shot">
             <a href="images/dashboard-home.png" target="_blank" rel="noopener"><img src="images/dashboard-home.png" alt="DSD-8 Processor dashboard landing page with architecture navigation and RTL-ready status" loading="lazy"></a>
@@ -534,7 +534,7 @@ HLT</pre>
             <figcaption><strong>Figure 14 — Captured SPI pin waveform.</strong> The simulation capture shows SCLK, MOSI, MISO and active-low chip select; Figure 8 explains how to interpret the Mode 0 edges.</figcaption>
           </figure>
         </div>
-        <p class="small">The screenshots document a previous dashboard layout and are included as captured run evidence; they are not claims about physical hardware. The testbench and explicit evidence limits are discussed in the verification section.</p>
+        <p class="small">The addition run halted after 10 cycles with five retired instructions and final values <code>R0=0x07</code>, <code>R1=0x05</code>, and <code>R2=0x0C</code>. The SPI run sent <code>0xA6</code>, received the configured simulated reply <code>0x5A</code>, and halted after 32 cycles. These are local RTL simulation captures, not physical-hardware measurements; the verification section explains the testbench and evidence limits.</p>
       </section>
 
       <section id="development">
