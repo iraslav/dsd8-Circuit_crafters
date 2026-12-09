@@ -1,21 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="310" viewBox="0 0 1040 310" role="img" aria-labelledby="arch-title arch-desc">
-            <title id="arch-title">DSD-8 high-level architecture</title>
-            <desc id="arch-desc">The program counter addresses instruction memory and instruction decode. Control drives the register file, ALU, flags, data memory and I/O bus. The SPI master attaches to the I/O bus and exposes serial pins.</desc>
-            <defs>
-              <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#397bb3"/></marker>
-              <marker id="arrowteal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#16847a"/></marker>
-            </defs>
-            <rect x="18" y="95" width="130" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="83" y="121" text-anchor="middle" font-weight="700">PROGRAM</text><text x="83" y="140" text-anchor="middle">COUNTER · 9-bit</text>
-            <rect x="205" y="95" width="145" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="277" y="121" text-anchor="middle" font-weight="700">INSTRUCTION</text><text x="277" y="140" text-anchor="middle">MEMORY · 512 × 16</text>
-            <rect x="410" y="95" width="140" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="480" y="121" text-anchor="middle" font-weight="700">DECODER</text><text x="480" y="140" text-anchor="middle">fields / opcode</text>
-            <rect x="650" y="24" width="160" height="55" rx="8" fill="#f1edfa" stroke="#8065ad"/><text x="730" y="48" text-anchor="middle" font-weight="700">CONTROL FSM</text><text x="730" y="66" text-anchor="middle">FETCH · EXECUTE · HALT</text>
-            <rect x="405" y="210" width="155" height="62" rx="8" fill="#edf8f1" stroke="#25845a"/><text x="482" y="235" text-anchor="middle" font-weight="700">REGISTER FILE</text><text x="482" y="254" text-anchor="middle">8 × 8 · two reads</text>
-            <rect x="650" y="117" width="145" height="62" rx="8" fill="#eaf3fb" stroke="#397bb3"/><text x="722" y="143" text-anchor="middle" font-weight="700">ALU + FLAGS</text><text x="722" y="162" text-anchor="middle">Z · N · C · V</text>
-            <rect x="865" y="117" width="145" height="62" rx="8" fill="#edf8f1" stroke="#25845a"/><text x="937" y="143" text-anchor="middle" font-weight="700">DATA MEMORY</text><text x="937" y="162" text-anchor="middle">256 × 8</text>
-            <rect x="650" y="224" width="145" height="58" rx="8" fill="#e8f6f4" stroke="#16847a"/><text x="722" y="248" text-anchor="middle" font-weight="700">I/O BUS</text><text x="722" y="267" text-anchor="middle">8-bit ports / ready</text>
-            <rect x="865" y="224" width="145" height="58" rx="8" fill="#e8f6f4" stroke="#16847a"/><text x="937" y="248" text-anchor="middle" font-weight="700">SPI MASTER</text><text x="937" y="267" text-anchor="middle">MOSI · MISO · SCLK · CS_n</text>
-            <path d="M148 126H205M350 126H410M480 157V210M560 235L650 166M795 148H865M795 252H865M730 79V117M722 179V224" fill="none" stroke="#397bb3" stroke-width="2" marker-end="url(#arrow)"/>
-            <path d="M650 47H590V95H550" fill="none" stroke="#8065ad" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-            <path d="M865 252H835V297H580V272" fill="none" stroke="#16847a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowteal)"/>
-            <text x="174" y="116" fill="#526170" font-size="11">PC</text><text x="360" y="116" fill="#526170" font-size="11">instruction</text><text x="584" y="228" fill="#526170" font-size="11">operands / result</text>
-          </svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 processor datapath and memory-mapped I/O architecture</title>
+  <desc id="desc">The program counter addresses instruction memory. A decoder feeds the register file and control FSM. Register operands feed the ALU and data memory; ALU, memory, immediate, and I/O results feed the write-back path. The I/O bus connects board ports and the optional SPI master.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#426788"/></marker>
+    <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#16847a"/></marker>
+    <marker id="arrow-purple" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#8065ad"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .box{stroke-width:2}
+      .title{font-size:15px;font-weight:700}
+      .sub{font-size:12px;fill:#526579}
+      .label{font-size:11px;fill:#526579}
+      .data{fill:none;stroke:#426788;stroke-width:2.4;marker-end:url(#arrow)}
+      .ctrl{fill:none;stroke:#8065ad;stroke-width:2;stroke-dasharray:6 5;marker-end:url(#arrow-purple)}
+      .io{fill:none;stroke:#16847a;stroke-width:2.4;marker-end:url(#arrow-teal)}
+    </style>
+  </defs>
+  <rect x="18" y="18" width="1164" height="434" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+
+  <rect class="box" x="42" y="173" width="126" height="72" rx="10" fill="#eaf3fb" stroke="#397bb3"/>
+  <text class="title" x="105" y="202" text-anchor="middle">PROGRAM COUNTER</text>
+  <text class="sub" x="105" y="224" text-anchor="middle">9-bit address</text>
+  <rect class="box" x="220" y="173" width="148" height="72" rx="10" fill="#eaf3fb" stroke="#397bb3"/>
+  <text class="title" x="294" y="202" text-anchor="middle">INSTRUCTION ROM</text>
+  <text class="sub" x="294" y="224" text-anchor="middle">512 × 16 · combinational read</text>
+  <rect class="box" x="418" y="173" width="136" height="72" rx="10" fill="#eaf3fb" stroke="#397bb3"/>
+  <text class="title" x="486" y="202" text-anchor="middle">DECODER</text>
+  <text class="sub" x="486" y="224" text-anchor="middle">opcode and field slices</text>
+  <rect class="box" x="604" y="173" width="152" height="72" rx="10" fill="#edf8f1" stroke="#25845a"/>
+  <text class="title" x="680" y="202" text-anchor="middle">REGISTER FILE</text>
+  <text class="sub" x="680" y="224" text-anchor="middle">8 × 8 · two reads / one write</text>
+  <rect class="box" x="806" y="173" width="132" height="72" rx="10" fill="#eaf3fb" stroke="#397bb3"/>
+  <text class="title" x="872" y="202" text-anchor="middle">ALU</text>
+  <text class="sub" x="872" y="224" text-anchor="middle">8-bit result and flags</text>
+  <rect class="box" x="990" y="173" width="156" height="72" rx="10" fill="#f2effa" stroke="#8065ad"/>
+  <text class="title" x="1068" y="202" text-anchor="middle">WRITE-BACK MUX</text>
+  <text class="sub" x="1068" y="224" text-anchor="middle">ALU · RAM · immediate · I/O</text>
+
+  <path class="data" d="M168 209H220"/>
+  <text class="label" x="194" y="199" text-anchor="middle">PC</text>
+  <path class="data" d="M368 209H418"/>
+  <text class="label" x="393" y="199" text-anchor="middle">instruction</text>
+  <path class="data" d="M554 209H604"/>
+  <text class="label" x="579" y="199" text-anchor="middle">register indices</text>
+  <path class="data" d="M756 195H806"/>
+  <text class="label" x="781" y="184" text-anchor="middle">operand A/B</text>
+  <path class="data" d="M938 209H990"/>
+  <text class="label" x="964" y="199" text-anchor="middle">ALU result</text>
+  <path class="data" d="M990 238H680V245"/>
+  <text class="label" x="842" y="260" text-anchor="middle">selected value writes destination register at commit</text>
+
+  <rect class="box" x="806" y="310" width="132" height="65" rx="10" fill="#edf8f1" stroke="#25845a"/>
+  <text class="title" x="872" y="337" text-anchor="middle">DATA RAM</text>
+  <text class="sub" x="872" y="357" text-anchor="middle">256 × 8</text>
+  <path class="data" d="M680 245V342H806"/>
+  <text class="label" x="730" y="329" text-anchor="middle">address / store data</text>
+  <path class="data" d="M938 342H968V230H990"/>
+  <text class="label" x="967" y="326" text-anchor="middle">load data</text>
+
+  <rect class="box" x="990" y="310" width="156" height="65" rx="10" fill="#e8f6f4" stroke="#16847a"/>
+  <text class="title" x="1068" y="337" text-anchor="middle">MEMORY-MAPPED I/O</text>
+  <text class="sub" x="1068" y="357" text-anchor="middle">8-bit port / ready handshake</text>
+  <path class="io" d="M554 229H578V406H990V344"/>
+  <text class="label" x="778" y="400" text-anchor="middle">port, direction and write data</text>
+  <path class="io" d="M1068 310V245"/>
+  <text class="label" x="1140" y="286" text-anchor="end">read data to write-back</text>
+
+  <rect class="box" x="1000" y="64" width="142" height="62" rx="10" fill="#f2effa" stroke="#8065ad"/>
+  <text class="title" x="1071" y="89" text-anchor="middle">CONTROL FSM</text>
+  <text class="sub" x="1071" y="109" text-anchor="middle">FETCH · EXECUTE · HALT</text>
+  <path class="ctrl" d="M486 173V145H1070V126"/>
+  <text class="label" x="760" y="140" text-anchor="middle">opcode, flags and io_ready feed the FSM</text>
+  <path class="ctrl" d="M1000 86H28V209H42"/>
+  <text class="label" x="300" y="82" text-anchor="middle">PC increment / branch / hold</text>
+  <path class="ctrl" d="M1000 112H1160V285H1146V310"/>
+  <text class="label" x="1080" y="298" text-anchor="middle">I/O request control</text>
+
+  <rect x="42" y="310" width="300" height="65" rx="10" fill="#f5f8fb" stroke="#b8c8d6" stroke-width="2"/>
+  <text class="title" x="192" y="337" text-anchor="middle">BOARD + TIMER PORTS</text>
+  <text class="sub" x="192" y="357" text-anchor="middle">switches · buttons · LEDs · display · 8-bit timer</text>
+  <path class="io" d="M990 342H342"/>
+  <rect x="408" y="310" width="270" height="65" rx="10" fill="#e8f6f4" stroke="#16847a" stroke-width="2"/>
+  <text class="title" x="543" y="337" text-anchor="middle">OPTIONAL SPI MASTER</text>
+  <text class="sub" x="543" y="357" text-anchor="middle">0x50–0x53 · MOSI / MISO / SCLK / CS_n</text>
+  <path class="io" d="M990 360H678"/>
+  <text class="label" x="834" y="388" text-anchor="middle">enabled only in dsd8_spi_top</text>
+  <text class="label" x="600" y="426" text-anchor="middle">Solid blue: data / address flow · dashed purple: control flow · teal: I/O routing</text>
+</svg>

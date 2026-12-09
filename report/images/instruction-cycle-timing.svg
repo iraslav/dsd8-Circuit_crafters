@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="390" viewBox="0 0 1260 390" role="img" aria-labelledby="title desc">
+  <title id="title">Clock-by-clock DSD-8 fetch and execute sequence</title>
+  <desc id="desc">Six processor cycles execute LDI R0,7, LDI R1,5 and ADD R2,R0,R1. Each instruction has a FETCH cycle followed by an EXECUTE commit cycle. PC advances only at commit, registers update on the execute edge, and retire pulses once in each execute cycle.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .head{font-size:13px;font-weight:700}
+      .label{font-size:13px;font-weight:700;fill:#526579}
+      .cell{font-family:Consolas,monospace;font-size:12px}
+      .muted{font-size:11px;fill:#526579}
+    </style>
+  </defs>
+  <rect x="12" y="12" width="1236" height="366" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+  <text class="head" x="34" y="42">Example: LDI R0,7 ; LDI R1,5 ; ADD R2,R0,R1</text>
+  <text class="muted" x="34" y="62">Each column is one clock period; signals are shown for the state before its ending rising edge.</text>
+  <g stroke="#d7e0e8" stroke-width="1">
+    <path d="M230 78V320M390 78V320M550 78V320M710 78V320M870 78V320M1030 78V320M1190 78V320"/>
+    <path d="M34 108H1190M34 158H1190M34 208H1190M34 258H1190M34 308H1190"/>
+  </g>
+  <g class="head" text-anchor="middle">
+    <text x="310" y="98">Cycle 0</text><text x="470" y="98">Cycle 1</text><text x="630" y="98">Cycle 2</text>
+    <text x="790" y="98">Cycle 3</text><text x="950" y="98">Cycle 4</text><text x="1110" y="98">Cycle 5</text>
+  </g>
+  <g class="label">
+    <text x="42" y="139">FSM state</text><text x="42" y="189">PC / instruction</text>
+    <text x="42" y="239">Register write at edge</text><text x="42" y="289">retire</text>
+  </g>
+  <g class="cell" text-anchor="middle">
+    <text x="310" y="139">FETCH</text><text x="470" y="139">EXECUTE</text><text x="630" y="139">FETCH</text>
+    <text x="790" y="139">EXECUTE</text><text x="950" y="139">FETCH</text><text x="1110" y="139">EXECUTE</text>
+    <text x="310" y="189">0 · LDI R0,7</text><text x="470" y="189">0 · LDI R0,7</text>
+    <text x="630" y="189">1 · LDI R1,5</text><text x="790" y="189">1 · LDI R1,5</text>
+    <text x="950" y="189">2 · ADD R2,R0,R1</text><text x="1110" y="189">2 · ADD R2,R0,R1</text>
+    <text x="310" y="239">—</text><text x="470" y="239">R0 ← 07</text><text x="630" y="239">—</text>
+    <text x="790" y="239">R1 ← 05</text><text x="950" y="239">—</text><text x="1110" y="239">R2 ← 0C; Z,N,C,V=0000</text>
+    <text x="310" y="289">0</text><text x="470" y="289">1</text><text x="630" y="289">0</text>
+    <text x="790" y="289">1</text><text x="950" y="289">0</text><text x="1110" y="289">1</text>
+  </g>
+  <g>
+    <rect x="391" y="318" width="158" height="27" rx="6" fill="#e7f4eb"/><text class="muted" x="470" y="336" text-anchor="middle">commit: PC 0 → 1</text>
+    <rect x="711" y="318" width="158" height="27" rx="6" fill="#e7f4eb"/><text class="muted" x="790" y="336" text-anchor="middle">commit: PC 1 → 2</text>
+    <rect x="1031" y="318" width="158" height="27" rx="6" fill="#e7f4eb"/><text class="muted" x="1110" y="336" text-anchor="middle">commit: PC 2 → 3</text>
+  </g>
+  <text class="muted" x="34" y="365">Fetch holds the PC. Execute asserts write enables and retire; the rising edge commits state and advances the PC. HLT retires in EXECUTE but holds the PC.</text>
+</svg>

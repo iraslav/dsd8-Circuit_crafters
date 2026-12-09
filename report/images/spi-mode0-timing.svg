@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="390" viewBox="0 0 1160 390" role="img" aria-labelledby="title desc">
+  <title id="title">SPI Mode 0 timing for transmitting 0xA6 and receiving 0x5A</title>
+  <desc id="desc">The active-low chip select is asserted for one eight-bit frame. SCLK starts low, the master shifts MOSI most-significant bit first, and the slave's MISO bit is sampled on each rising edge. Data changes on falling edges. The divider sets each half-period to D plus one processor clocks.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .label{font-size:13px;font-weight:700}
+      .small{font-size:11px;fill:#526579}
+      .bits{font:12px Consolas,monospace;font-weight:700}
+      .wave{fill:none;stroke:#397bb3;stroke-width:3;stroke-linejoin:round}
+      .data{fill:none;stroke:#16847a;stroke-width:3;stroke-linejoin:round}
+      .select{fill:none;stroke:#8065ad;stroke-width:3;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect x="12" y="12" width="1136" height="366" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+  <text class="label" x="34" y="42">Mode 0 · SCLK idle low · sample MISO on rising edges · update MOSI on falling edges</text>
+  <g stroke="#e1e8ee" stroke-width="1" stroke-dasharray="3 4">
+    <path d="M230 76V310M330 76V310M430 76V310M530 76V310M630 76V310M730 76V310M830 76V310M930 76V310M1030 76V310"/>
+  </g>
+  <g class="small" text-anchor="middle">
+    <text x="280" y="77">bit 7</text><text x="380" y="77">bit 6</text><text x="480" y="77">bit 5</text><text x="580" y="77">bit 4</text>
+    <text x="680" y="77">bit 3</text><text x="780" y="77">bit 2</text><text x="880" y="77">bit 1</text><text x="980" y="77">bit 0</text>
+  </g>
+  <text class="label" x="34" y="112">CS_n</text>
+  <path class="select" d="M190 95H230V115H1030V95H1080"/>
+  <text class="small" x="630" y="132" text-anchor="middle">one active-low frame · eight clocks</text>
+
+  <text class="label" x="34" y="185">SCLK</text>
+  <path class="wave" d="M230 195H280V145H330V195H380V145H430V195H480V145H530V195H580V145H630V195H680V145H730V195H780V145H830V195H880V145H930V195H980V145H1030V195"/>
+  <g fill="#397bb3" stroke="#fff" stroke-width="2">
+    <circle cx="280" cy="145" r="6"/><circle cx="380" cy="145" r="6"/><circle cx="480" cy="145" r="6"/><circle cx="580" cy="145" r="6"/>
+    <circle cx="680" cy="145" r="6"/><circle cx="780" cy="145" r="6"/><circle cx="880" cy="145" r="6"/><circle cx="980" cy="145" r="6"/>
+  </g>
+  <text class="small" x="1100" y="160" text-anchor="end">rising edges sample</text>
+
+  <text class="label" x="34" y="247">MOSI</text>
+  <path class="data" d="M230 235H330V265H430V235H530V265H730V235H930V265H1030"/>
+  <g class="bits" text-anchor="middle">
+    <text x="280" y="254">1</text><text x="380" y="254">0</text><text x="480" y="254">1</text><text x="580" y="284">0</text>
+    <text x="680" y="284">0</text><text x="780" y="254">1</text><text x="880" y="254">1</text><text x="980" y="284">0</text>
+  </g>
+  <text class="small" x="1080" y="253" text-anchor="end">TX = 0xA6</text>
+
+  <text class="label" x="34" y="309">MISO</text>
+  <path class="wave" d="M230 325H330V295H430V325H530V295H730V325H830V295H930V325H1030"/>
+  <g class="bits" text-anchor="middle">
+    <text x="280" y="346">0</text><text x="380" y="316">1</text><text x="480" y="346">0</text><text x="580" y="316">1</text>
+    <text x="680" y="316">1</text><text x="780" y="346">0</text><text x="880" y="316">1</text><text x="980" y="346">0</text>
+  </g>
+  <text class="small" x="1080" y="310" text-anchor="end">RX = 0x5A</text>
+  <path d="M230 360V369H1030V360" fill="none" stroke="#526579" stroke-width="1.5"/>
+  <text class="small" x="630" y="368" text-anchor="middle">16 half-periods · frame time = 16 × (D + 1) processor clocks</text>
+</svg>

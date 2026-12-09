@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="430" viewBox="0 0 1180 430" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 16-bit instruction word formats</title>
+  <desc id="desc">A format cheat sheet showing the opcode field and opcode-specific register, immediate, condition, address, direction, and port fields. Fields overlap intentionally and are interpreted according to opcode.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .heading{font-size:15px;font-weight:700}
+      .small{font-size:12px;fill:#526579}
+      .bit{font-size:11px;fill:#526579}
+      .field{font-family:Consolas,monospace;font-size:12px;font-weight:700}
+      .grid{stroke:#fff;stroke-width:2}
+    </style>
+  </defs>
+  <rect x="12" y="12" width="1156" height="406" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+  <text class="heading" x="34" y="43">Every instruction is 16 bits: opcode[15:12] plus fields selected by that opcode</text>
+  <g class="bit" text-anchor="middle">
+    <text x="281" y="76">15</text><text x="335" y="76">14</text><text x="389" y="76">13</text><text x="443" y="76">12</text>
+    <text x="497" y="76">11</text><text x="551" y="76">10</text><text x="605" y="76">9</text><text x="659" y="76">8</text>
+    <text x="713" y="76">7</text><text x="767" y="76">6</text><text x="821" y="76">5</text><text x="875" y="76">4</text>
+    <text x="929" y="76">3</text><text x="983" y="76">2</text><text x="1037" y="76">1</text><text x="1091" y="76">0</text>
+  </g>
+  <text class="bit" x="34" y="104">R-type</text>
+  <g>
+    <rect x="254" y="86" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/>
+    <rect x="470" y="86" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="632" y="86" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="794" y="86" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="956" y="86" width="162" height="34" rx="4" fill="#eef2f7" class="grid"/>
+    <text class="field" x="362" y="108" text-anchor="middle">opcode</text><text class="field" x="551" y="108" text-anchor="middle">rd</text>
+    <text class="field" x="713" y="108" text-anchor="middle">rs1</text><text class="field" x="875" y="108" text-anchor="middle">rs2</text>
+    <text class="field" x="1037" y="108" text-anchor="middle">000</text>
+  </g>
+  <text class="bit" x="34" y="150">LDI</text>
+  <g>
+    <rect x="254" y="132" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/><rect x="470" y="132" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="632" y="132" width="54" height="34" fill="#eef2f7" class="grid"/><rect x="686" y="132" width="432" height="34" rx="4" fill="#fef3c7" class="grid"/>
+    <text class="field" x="362" y="154" text-anchor="middle">opcode</text><text class="field" x="551" y="154" text-anchor="middle">rd</text>
+    <text class="field" x="659" y="154" text-anchor="middle">0</text><text class="field" x="902" y="154" text-anchor="middle">imm8</text>
+  </g>
+  <text class="bit" x="34" y="196">LD / shifts</text>
+  <g>
+    <rect x="254" y="178" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/><rect x="470" y="178" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="632" y="178" width="162" height="34" fill="#dcfce7" class="grid"/><rect x="794" y="178" width="324" height="34" rx="4" fill="#eef2f7" class="grid"/>
+    <text class="field" x="362" y="200" text-anchor="middle">opcode</text><text class="field" x="551" y="200" text-anchor="middle">rd</text>
+    <text class="field" x="713" y="200" text-anchor="middle">rs1</text><text class="field" x="956" y="200" text-anchor="middle">000000</text>
+  </g>
+  <text class="bit" x="34" y="242">JMP / branch</text>
+  <g>
+    <rect x="254" y="224" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/><rect x="470" y="224" width="162" height="34" fill="#e9d5ff" class="grid"/>
+    <rect x="632" y="224" width="486" height="34" rx="4" fill="#fef3c7" class="grid"/>
+    <text class="field" x="362" y="246" text-anchor="middle">opcode</text><text class="field" x="551" y="246" text-anchor="middle">000 / cond</text>
+    <text class="field" x="875" y="246" text-anchor="middle">addr9</text>
+  </g>
+  <text class="bit" x="34" y="288">IN / OUT</text>
+  <g>
+    <rect x="254" y="270" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/><rect x="470" y="270" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="632" y="270" width="54" height="34" fill="#e9d5ff" class="grid"/><rect x="686" y="270" width="432" height="34" rx="4" fill="#fef3c7" class="grid"/>
+    <text class="field" x="362" y="292" text-anchor="middle">opcode</text><text class="field" x="551" y="292" text-anchor="middle">Rd / Rs</text>
+    <text class="field" x="659" y="292" text-anchor="middle">dir</text><text class="field" x="902" y="292" text-anchor="middle">port</text>
+  </g>
+  <text class="bit" x="34" y="334">ST / CMP</text>
+  <g>
+    <rect x="254" y="316" width="216" height="34" rx="4" fill="#dbeafe" class="grid"/><rect x="470" y="316" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="632" y="316" width="162" height="34" fill="#dcfce7" class="grid"/><rect x="794" y="316" width="162" height="34" fill="#dcfce7" class="grid"/>
+    <rect x="956" y="316" width="162" height="34" rx="4" fill="#eef2f7" class="grid"/>
+    <text class="field" x="362" y="338" text-anchor="middle">opcode</text><text class="field" x="551" y="338" text-anchor="middle">source / 000</text>
+    <text class="field" x="713" y="338" text-anchor="middle">base / rs1</text><text class="field" x="875" y="338" text-anchor="middle">rs2 / 000</text>
+    <text class="field" x="1037" y="338" text-anchor="middle">000</text>
+  </g>
+  <text class="small" x="34" y="382">Fields are intentionally reused across formats. The opcode determines interpretation; the decoder exposes all slices without choosing a format.</text>
+  <text class="small" x="34" y="402">R-type = ADD/SUB/AND/OR/XOR · branch cond[2:0] selects a flag test · dir=0 for IN, dir=1 for OUT</text>
+</svg>
