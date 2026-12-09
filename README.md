@@ -22,6 +22,10 @@ ordinary DSD-8 `IN` and `OUT` instructions; the original baseline
 > The dashboard uses a simulated SPI slave; no physical FPGA or external SPI
 > device is claimed as tested.
 
+This report follows the design from the architectural contract, through
+instruction encoding and the baseline datapath, to clock-level execution,
+peripherals, integration, and verification evidence.
+
 ## Results at a glance
 
 | Check or feature | Result |
@@ -33,6 +37,7 @@ ordinary DSD-8 `IN` and `OUT` instructions; the original baseline
 | Addition demonstration | **10 cycles · 5 retired instructions · `R2 = 0x0C`** |
 | SPI demonstration | **Mode 0 · 8-bit · MSB first · simulated reply observed** |
 | Official instructor test suite / other-team benches | **Not available in this checkout** |
+| Yosys generic RTL synthesis | **Completed for `dsd8_top` and `dsd8_spi_top`; generic cell statistics only** |
 | Physical FPGA validation | **Not performed** |
 
 The 45 assembly programs are locally authored tests based on the published
@@ -91,29 +96,50 @@ adding new processor opcodes.
 
 ### System block diagram
 
+Figure 1 summarizes how the baseline fetch path, datapath, write-back path,
+control FSM, and I/O boundary connect. It is a conceptual view of the
+implemented RTL hierarchy, not a synthesized netlist.
+
 ![DSD-8 processor architecture showing the CPU datapath, I/O bus, peripherals, and SPI master](report/images/processor-architecture.svg)
 
-*Figure 1 — The program counter and instruction ROM feed the decoder and
-control/datapath. The I/O bus routes requests to board-style I/O, simulation
-peripherals, and the optional SPI master.*
+*Figure 1 — DSD-8 baseline datapath and memory-mapped I/O. The program counter
+addresses the instruction ROM; the decoder selects register operands; ALU,
+data-memory, immediate, and peripheral-read values converge at write-back.
+The I/O bus routes port requests to board/timer logic and, when enabled, the
+SPI master. Solid blue arrows show data/address flow, dashed purple arrows
+show control, and teal arrows show I/O routing. The data-memory address and
+store data come directly from register-file read ports, not from the ALU.*
 
 ## 2. Team and task delegation
 
-| Team member | Project role |
-| --- | --- |
-| Khan Muhammad | Team member; individual module ownership is to be confirmed by the team. |
-| Ali Hyder Khan | Team member; individual module ownership is to be confirmed by the team. |
-| Mohsin Ali Raza | Team member; individual module ownership is to be confirmed by the team. |
+The project specification (§4.2, requirement R12) groups the baseline RTL
+into three areas. The team confirmed the following member-to-group assignment:
 
-The local project files identify the three team members but do not provide a
-reliable mapping from individual names to the specification's A/B/C module
-groups. The table intentionally avoids attributing work without evidence.
-Before submission, the team should replace the notes above with the agreed
-ownership, specific contributions, and one debugging example per person.
+<table>
+  <thead>
+    <tr><th>Team member</th><th>Assigned responsibility and RTL scope</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center"><a href="report/images/Khan_Muhammad.png"><img src="report/images/Khan_Muhammad.png" width="130" alt="Portrait of Khan Muhammad"></a><br><strong>Khan Muhammad</strong></td>
+      <td><strong>Member B · Datapath</strong><br>Register file, arithmetic/logic unit, and architectural flags.<br><code>rtl/register_file.v</code>, <code>rtl/alu.v</code>, <code>rtl/flags_reg.v</code></td>
+    </tr>
+    <tr>
+      <td align="center"><a href="report/images/Ali_Hyder_Khan.png"><img src="report/images/Ali_Hyder_Khan.png" width="130" alt="Portrait of Ali Hyder Khan"></a><br><strong>Ali Hyder Khan</strong></td>
+      <td><strong>Member A · Fetch and decode</strong><br>Program counter, instruction memory, and instruction-field decoder.<br><code>rtl/prog_counter.v</code>, <code>rtl/instr_memory.v</code>, <code>rtl/instr_decoder.v</code></td>
+    </tr>
+    <tr>
+      <td align="center"><a href="report/images/Mohsin_Ali_Raza.png"><img src="report/images/Mohsin_Ali_Raza.png" width="130" alt="Portrait of Mohsin Ali Raza"></a><br><strong>Mohsin Ali Raza</strong></td>
+      <td><strong>Member C · Control, memory, and I/O</strong><br>Control FSM, data memory, and memory-mapped I/O bus with ready/wait handling.<br><code>rtl/control_unit.v</code>, <code>rtl/data_memory.v</code>, <code>rtl/io_bus.v</code></td>
+    </tr>
+  </tbody>
+</table>
 
-Shared responsibilities include system integration, cross-module review,
-running regressions, preparing the demonstration, and completing the report
-and video deliverables.
+The specification lists <code>dsd8_cpu</code> and <code>dsd8_top</code> as
+shared integration modules. The team also developed and integrated the SPI
+master add-on together. Cross-module verification and report preparation are
+team deliverables; individual ownership of those activities is not assigned
+here.
 
 ## 3. Implementation schedule
 
@@ -146,11 +172,69 @@ They do not establish the dates on which work was completed or submitted.
 | GNU Make | Convenience targets for lint, unit tests, and conformance. | Optional command runner |
 | ModelSim / Siemens Questa | Alternative HDL simulator and waveform-debugging environment. | Not used for the results in this README |
 | EDA Playground | Browser-based environment for isolated HDL experiments. | Not used for the results in this README |
-| Yosys / synthesis tools | Synthesis and target-device implementation analysis. | No synthesis result is claimed |
+| Yosys | Open-source RTL synthesis and generic logic statistics. | **YoWASP Yosys 0.71 used for generic `-noabc` synthesis of both top levels; no FPGA mapping was run.** |
 
 The tests documented here were run with Icarus Verilog, not ModelSim or EDA
 Playground. Tool descriptions should not be read as claims that every listed
 tool was used.
+
+### Why these tools, and synthesis status
+
+Icarus Verilog was selected for repeatable local compile-and-simulate runs
+from scripts and testbenches. ModelSim/Questa is a capable alternative with
+an integrated debugging environment, while EDA Playground is convenient for
+small shareable experiments; neither produced the results reported here.
+Verilator complements simulation by checking the complete RTL hierarchy for
+lint issues, but lint is not synthesis. GTKWave is useful for opening VCD
+files outside the dashboard; the dashboard is more convenient for the
+project's captured program traces and SPI examples.
+
+**Generic RTL synthesis was run with YoWASP Yosys 0.71.** The flow read the
+complete `rtl` source set with deferred elaboration, checked hierarchy, ran
+`synth -noabc`, and reported `stat` for `dsd8_top` and `dsd8_spi_top`
+separately. The existing `build\conformance\smoke_branches.hex` image was
+temporarily copied to the default `program.hex` path for `$readmemh`, then
+removed after both runs. The timer is integrated in `rtl\dsd8_system.v` and
+is present in both synthesized hierarchies; the SPI-enabled top additionally
+contains `spi_master`.
+
+| Yosys top | Generic cells (`stat`, hierarchy total) | Difference |
+| --- | ---: | ---: |
+| `dsd8_top` | 5,868 | Baseline |
+| `dsd8_spi_top` | 6,149 | +281 cells in the SPI-enabled hierarchy |
+
+These are generic Yosys cells after memory mapping, not FPGA LUTs, device
+resources, or a physical gate-area estimate. The 256 × 8 data RAM was mapped
+to generic flip-flops and logic in this flow (2,048 enabled flip-flops are
+visible in `stat`); a target-specific synthesis flow may infer or map memory
+differently. The `-noabc` option intentionally skips ABC technology mapping.
+No target FPGA, timing constraints, pin constraints, memory-initialization
+validation, or board measurement was available, so no maximum frequency,
+device utilization, or hardware-performance claim follows from these counts.
+
+The reproducible command sequence for each top is:
+
+```text
+read_verilog -defer rtl\alu.v rtl\control_unit.v rtl\data_memory.v rtl\dsd8_cpu.v rtl\dsd8_spi_top.v rtl\dsd8_system.v rtl\dsd8_top.v rtl\flags_reg.v rtl\instr_decoder.v rtl\instr_memory.v rtl\io_bus.v rtl\prog_counter.v rtl\register_file.v rtl\spi_master.v
+hierarchy -check -top dsd8_top
+synth -top dsd8_top -noabc
+stat -top dsd8_top
+```
+
+For the second run, use `dsd8_spi_top` instead of `dsd8_top` on the
+`hierarchy`, `synth`, and `stat` commands. Run from the repository root with
+the temporary `program.hex` image in place; remove that temporary copy after
+the synthesis run. A generic count is useful for comparing builds, but
+device-specific mapping, timing, RAM initialization support, and board timing
+still require a selected target and target-specific tools.
+
+| Tool choice | Strength for this project | Limitation / why it is not the only evidence |
+| --- | --- | --- |
+| Icarus Verilog | Lightweight command-line RTL simulation; works with the repository's self-checking benches and automation. | Simulation covers tested scenarios only; it does not report target FPGA timing or resources. |
+| Verilator | Fast whole-hierarchy linting and useful structural diagnostics. | `--lint-only` does not produce a synthesized netlist or prove behavior. |
+| ModelSim / Questa | GUI-based simulation, wave inspection, and debugging; a strong alternative for coursework. | Not used for the recorded results; a separate run would be needed for comparison. |
+| EDA Playground | Rapid sharing and testing of small, self-contained HDL examples. | The complete project depends on local source trees, images, scripts, and test assets; it is not the evidence source used here. |
+| Yosys | Open-source RTL synthesis and generic logic/cell statistics. | Generic `-noabc` synthesis completed; no FPGA technology mapping or physical result is reported. |
 
 ## 5. System design requirements
 
@@ -185,6 +269,22 @@ The instruction word uses a four-bit opcode and opcode-dependent fields.
 There are sixteen opcode values; the branch family shares the conditional
 branch opcode and selects the condition in an instruction field.
 
+![DSD-8 instruction word format cheat sheet](report/images/isa-quick-reference.svg)
+
+*Figure 2 — DSD-8 16-bit instruction formats. The opcode occupies
+`instr[15:12]`; the remaining bits are interpreted by opcode. Fields
+deliberately overlap—for example, bits `[11:9]` are a destination register
+for some operations and a branch condition for `Bcc`. The decoder exposes
+the slices without opcode-specific interpretation; control and datapath
+logic decide which fields are meaningful.*
+
+Read Figure 2 together with the instruction table below: R-format ALU
+operations use three register fields; `LDI` carries an 8-bit immediate;
+`JMP`/`Bcc` use a 9-bit absolute target; and I/O uses one register, a
+direction bit, and an 8-bit port. `IN` sets the direction bit to zero and
+writes the selected register; `OUT` sets it to one and takes its source
+register from the same `[11:9]` field.
+
 | Opcode / family | Assembly form | Operation |
 | --- | --- | --- |
 | `0x0` | `NOP` | No architectural data operation |
@@ -198,6 +298,13 @@ branch opcode and selects the condition in an instruction field.
 | `0xD` | `BEQ`, `BNE`, `BCS`, `BCC`, `BMI`, `BPL`, `BVS`, `BVC addr9` | Conditional absolute branch |
 | `0xE` | `IN Rd, port` / `OUT port, Rs` | Memory-mapped I/O read/write |
 | `0xF` | `HLT` | Retire and enter the halted state |
+
+| Branch | Condition tested from the saved flags |
+| --- | --- |
+| `BEQ` / `BNE` | `Z=1` / `Z=0` |
+| `BCS` / `BCC` | `C=1` / `C=0` |
+| `BMI` / `BPL` | `N=1` / `N=0` |
+| `BVS` / `BVC` | `V=1` / `V=0` |
 
 The assembler also provides `MOV` and `NOT` conveniences. They are encoded
 using existing `OR` and `XOR` instructions; they do not add hardware opcodes.
@@ -220,15 +327,43 @@ bit in carry.
 | `0x20` | Write | Simulation UART transmit |
 | `0x21` | Read | Simulation UART receive byte |
 | `0x22` | Read | Simulation UART receive status |
-| `0x30` | Read | Simulation timer count |
-| `0x31` | Write | Simulation timer enable/reset control |
-| `0x40` | Read/write | Simulation `SLOW_ECHO` peripheral; can introduce wait cycles |
+| `0x30` | Read | 8-bit timer count in the integrated system; matching reference-model count in the conformance harness |
+| `0x31` | Write | Timer control: bit 0 enables counting; bit 1 clears the count |
+| `0x40` | Read/write | Deterministic `SLOW_ECHO` model; can introduce wait cycles |
 | `0x50`–`0x53` | Read/write | SPI master registers |
 
-The UART, timer, and `SLOW_ECHO` are simulation models in this project; they
-are not exposed as physical UART pins on the baseline board wrapper.
-Unmapped reads return zero and unmapped writes are discarded without an
-indefinite stall.
+The UART transmit/receive queues are simulation models and are not exposed as
+physical UART pins on the baseline board wrapper. The timer count/control
+registers and a deterministic `SLOW_ECHO` responder are present in
+`rtl/dsd8_system.v`; matching reference behavior is used by the conformance
+harness. Unmapped reads return zero and unmapped writes are discarded without
+an indefinite stall.
+
+### 5.4 Timer register behavior
+
+The timer is an eight-bit counter in `dsd8_system`, not a timer with a
+programmable frequency divider. Writing `0x31` loads `timer_enable` from data
+bit 0. If data bit 1 is also set, the same clock edge clears `timer_count`.
+While enabled, the counter increments once per processor clock and wraps
+naturally from `0xFF` to `0x00`; software reads the current value at `0x30`.
+Because the control-write branch takes priority over the increment branch,
+the counter does not increment on the same edge that writes timer control.
+Figure 3 illustrates the register-to-counter path and the absence of a
+prescaler. The reference model in `sim/peripherals.v` implements the matching
+control/count behavior for instruction-level regression tests.
+
+![DSD-8 timer control and count register path](report/images/timer-register-map.svg)
+
+*Figure 3 — Timer port map and update path. `0x31[0]` enables counting and
+`0x31[1]` clears the count; `0x30` reads the eight-bit count. The design has
+no programmable prescaler, so the count rate while enabled is the processor
+clock.*
+
+The reset and initialization distinction matters: the timer's counter and
+enable flag are synchronously reset in `dsd8_system`; the standalone
+`data_memory` has no reset pin and instead initializes its array at
+simulation start. Do not conflate the timer's reset behavior with data-RAM
+initialization.
 
 ## 6. Additional hardware: SPI master
 
@@ -253,6 +388,14 @@ waits without retiring the instruction.
 | `0x52` | Write | Write one byte to start an 8-bit full-duplex frame. |
 | `0x53` | Read | Return received byte; reading valid data clears `RX-valid`. No-valid reads return zero. |
 
+![SPI memory-mapped register and status bit layout](report/images/spi-register-map.svg)
+
+*Figure 4 — SPI register map. In status port `0x51`, bit 0 is `busy`, bit 1
+is `RX-valid`, and bits 7:2 read as zero. Port `0x52` is a transmit byte, not
+a clock-frequency setting. The clock setting is divider `D` at `0x50`;
+`fSCLK = fCPU / [2 × (D + 1)]`. Thus `D=0` gives `fCPU/2` and `D=3` gives
+`fCPU/8`; these are ratios, not measured physical frequencies.*
+
 ### 6.3 Pin timing and software protocol
 
 - **Mode 0:** SCLK idles low and MISO is sampled on rising SCLK edges.
@@ -262,13 +405,35 @@ waits without retiring the instruction.
 - **Clock divider:** each SCLK half-period is `divider + 1` processor clocks.
   The pin-level frame therefore takes `16 × (divider + 1)` processor clocks.
 - **Single-byte receive storage:** this is not a FIFO. Software must consume
-  the received byte before starting another frame; a TX request waits while
-  the master is busy or an earlier RX byte remains unread.
+  the received byte before starting another frame; a later TX start clears
+  `RX-valid` and discards an unread byte. A TX or divider write waits only
+  while the current frame is busy.
 
 The transaction is: optionally write the divider, write a TX byte, poll
 status bit 1 until `RX-valid` is set, then read the byte from `0x53`. SPI is
 full-duplex: the received byte is shifted in while the transmitted byte is
 shifted out.
+
+At RTL level, the TX write loads the first transmit bit onto `spi_mosi`,
+clears the receive shift register and `RX-valid`, lowers `CS_n`, loads the
+divider counter and sets `busy`. The divider counter counts down to zero;
+each terminal count toggles SCLK. On a low-to-high transition, MISO is shifted
+into the receive register. On a high-to-low transition, the transmit shifter
+advances and the next MOSI bit is selected. After eight rising sample edges
+and the final falling edge, the master releases `CS_n`, clears `busy`,
+copies the received byte to the RX data register and sets `RX-valid`. Reading
+`0x53` returns the byte and clears the valid flag.
+
+Figure 5 shows a Mode 0 example with transmitted `0xA6` and simulated
+received `0x5A`. It is a protocol timing illustration; the dashboard's
+separate captured waveform is evidence from a particular RTL simulation run.
+
+![SPI Mode 0 bit timing, MSB first, with TX 0xA6 and RX 0x5A](report/images/spi-mode0-timing.svg)
+
+*Figure 5 — One conceptual SPI Mode 0 frame. The master holds `CS_n` low
+across eight bits, presents MOSI before each rising edge, samples MISO on
+each rising edge, and updates MOSI on falling edges. The values shown are
+the demonstration bytes, not a physical-device capture.*
 
 For divider `0`, the frame occupies about 16 processor clocks at the pins.
 For divider `3`, it occupies about 64 processor clocks. CPU instructions
@@ -344,32 +509,71 @@ false agreement.
 
 ## 8. Module-by-module implementation
 
-| Module | Responsibility |
-| --- | --- |
-| `prog_counter` | 9-bit PC reset, hold, increment, and jump/branch target load |
-| `instr_memory` | 512 × 16-bit instruction image |
-| `instr_decoder` | Combinational instruction-field extraction |
-| `register_file` | Eight 8-bit registers, two combinational read ports, one synchronous write port |
-| `alu` | Arithmetic, logic, comparisons, shifts, and flag calculation |
-| `flags_reg` | Resettable `{Z,N,C,V}` architectural flags |
-| `data_memory` | 256 × 8-bit data RAM |
-| `control_unit` | FSM, branch control, instruction commit, I/O wait behavior |
-| `dsd8_cpu` | Datapath integration, writeback, I/O qualification, retirement fields |
-| `io_bus` | Board, simulation-peripheral, and optional SPI decode plus ready routing |
-| `spi_master` | SPI divider, status/data registers, transmit/receive shifting, serial pins |
-| `dsd8_system` | CPU, memories, I/O, display, simulation peripherals, optional SPI instance |
-| `dsd8_top` | Baseline processor wrapper with SPI disabled |
-| `dsd8_spi_top` | SPI-enabled wrapper with exposed MISO/MOSI/SCLK/CS_n |
+| Module | Inputs / outputs at its boundary | RTL operation and role |
+| --- | --- | --- |
+| `prog_counter` | `clk`, active-low synchronous `rst_n`, `pc_en`, `pc_load`, `branch_addr`; 9-bit `pc` out | Resets to 0; holds when disabled; otherwise increments modulo 512 or loads the absolute target. |
+| `instr_memory` | 9-bit address in, 16-bit instruction out; `IMAGE` parameter | 512-word `$readmemh` ROM with combinational read. The PC is the address; there is no separate instruction-register stage. |
+| `instr_decoder` | 16-bit word in; opcode, register, immediate, address, condition, port, direction slices out | Pure bit extraction. Overlapping slices are intentional; interpretation belongs to control/datapath logic. |
+| `register_file` | Two 3-bit read addresses / two 8-bit combinational values; one write address/data/enable | Eight 8-bit registers. Synchronous active-low reset clears all registers; a write commits on a rising edge. Reads are not write-through. |
+| `alu` | Two 8-bit operands and the instruction opcode; 8-bit result plus `Z,N,C,V` | Combinational add/subtract, bitwise operations, one-bit logical shifts and compare subtraction. `CMP` uses the result only for flags. |
+| `flags_reg` | Clock/reset, write enable, `{Z,N,C,V}` input/output | Holds architectural condition flags; updates only on the arithmetic/logical/shift/compare instructions specified to affect flags. |
+| `data_memory` | 8-bit address and write data; write enable; 8-bit combinational read data | 256 × 8 RAM with synchronous writes. It has no reset port; an `initial` block zeroes it for simulation. FPGA initialization remains to be synthesized and checked. |
+| `control_unit` | Clock/reset, opcode, branch condition, flags, `io_ready`; PC/RF/RAM/I/O/flags enables, writeback select, `retire`, `halted` out | Three-state `FETCH`/`EXECUTE`/`HALT` FSM. It generates architectural enables only on a completed execute cycle and holds I/O instructions while not ready. |
+| `dsd8_cpu` | Instruction-memory and I/O interfaces; retirement trace outputs | Wires decode, register reads, ALU, flags, data RAM, control, writeback and PC together; qualifies IN/OUT direction and reports the retiring instruction's effects. |
+| `io_bus` | CPU request (`io_port`, `io_wdata`, `io_rd`, `io_wr`) and ready/read data; board/peripheral/SPI interfaces | Decodes the port map, selects read data, forwards peripheral requests and prevents retirement until an addressed device is ready. |
+| `spi_master` | Memory-mapped request/data/ready; `spi_miso`; `spi_sclk`, `spi_mosi`, `spi_cs_n` out | Divider counter, busy/RX-valid flags, bit counter and transmit/receive shift registers implement one-byte Mode 0 frames. |
+| `dsd8_system` | Clock/reset, switches/buttons, LEDs/display, halted; SPI pin boundary | Instantiates processor, memories, bus, timer, display logic, deterministic `SLOW_ECHO`, and conditionally the SPI master. |
+| `dsd8_top` | Original baseline board ports; no serial SPI pins | Instantiates `dsd8_system` with `SPI_ENABLE=0`; keeps the original top-level interface unchanged. |
+| `dsd8_spi_top` | Baseline board ports plus `spi_miso` input and `spi_sclk`, `spi_mosi`, `spi_cs_n` outputs | Enables the same SPI master for the SPI demonstration/integration path. |
 
 The RTL is under [`rtl/`](rtl/). The unit and integration benches are under
 [`tb/`](tb/); the assembly regression suite is under
 [`tests/conformance/`](tests/conformance/).
 
+### External port scope and peripheral boundary
+
+Both top-level wrappers accept the processor clock and synchronous
+active-low reset, eight switch inputs, and five button inputs; both expose
+eight LED outputs, seven segment outputs, four active-low digit enables, and
+the processor's `halted` indication. Only `dsd8_spi_top` exposes serial SPI
+pins. The baseline wrapper does not expose UART RX/TX pins, and the repository
+does not claim physical UART testing. Internally, the 8-bit I/O address and
+data buses use `io_rd`, `io_wr`, and `io_ready` as a request/completion
+handshake. A read returns selected `io_rdata`; an unready request holds the
+CPU in `EXECUTE`.
+
+The board-addressed input/output ports occupy `0x00`–`0x11`; the UART and
+reference peripherals occupy higher port addresses; SPI is decoded only when
+`SPI_ENABLE` is true. Unmapped reads complete with zero, and unmapped writes
+complete without changing state. This is important for deadlock prevention:
+the bus must return ready for unmapped ports.
+
+### Gradual module integration
+
+| Integration step | Blocks connected | Evidence that the boundary works |
+| --- | --- | --- |
+| 1. Leaf state/data blocks | PC, instruction memory/decoder, register file, ALU/flags, data memory | Reset, field extraction, read/write semantics, arithmetic and address-edge benches. |
+| 2. Baseline CPU | Leaf blocks plus control FSM and write-back paths | CPU bench checks PC/IR, writes, flags, memory effects and one retirement per instruction. |
+| 3. Port boundary | CPU plus `io_bus`, board ports, timer/reference peripherals and delayed responder | Port decode, ready hold, and whole-program trace checks. |
+| 4. Baseline wrapper | `dsd8_top` plus display/timer and board-facing signals | Top-level simulation checks image loading, halt, LED and display register behavior. |
+| 5. SPI extension | Optional SPI instance, SPI-enabled wrapper, simulated slave | SPI unit bench and processor-to-SPI integration bench check frame and register behavior. |
+| 6. Software/dashboard | Assembler, reference simulator, RTL runner and VCD-driven interface | Example programs, regressions, API tests, and waveform evidence are exercised through the local toolchain. |
+
 ## 9. Instruction execution and timing
 
-Ordinary instructions follow a fetch/execute cycle pair. The PC holds the
-current address until the execute cycle commits. A simple addition program
-demonstrates register writeback, flags, I/O, and halt:
+The ISA cheat sheet in Figure 2 and opcode table in Section 5.2 are the
+reference for the instruction names and fields used here. Every instruction
+starts with the same two-state sequence: while the FSM is in `FETCH`, the
+9-bit PC addresses the combinational instruction ROM and the decoder sees
+that word; the next rising edge changes the FSM to `EXECUTE` without
+advancing the PC. In `EXECUTE`, combinational control logic selects ALU,
+register, memory, branch, or I/O behavior. If the operation is complete,
+`retire` is asserted for that instruction and the rising edge commits its
+architectural update. The PC then increments or loads a branch target. If
+an I/O operation is not ready, commit and retirement are suppressed and the
+FSM remains in `EXECUTE`.
+
+A simple program gives concrete values for this sequence:
 
 ```asm
 ; Add 7 and 5, then display 12 on the LEDs.
@@ -390,15 +594,49 @@ HLT
 
 The dashboard capture of this program recorded 10 processor cycles and five
 retired instructions. The cycle count is an RTL simulation result, not a
-measured board frequency or performance benchmark.
+measured board frequency or performance benchmark. Figure 6 expands the
+first three instructions over their six clock periods. Each column describes
+signals during one period before its ending rising edge; write-enable and
+`retire` are active only in the `EXECUTE` columns. The state update occurs
+on the edge at the end of that column, which explains why the next `FETCH`
+shows the advanced PC and the new register value.
+
+![Cycle-level timing of two LDI instructions followed by ADD](report/images/instruction-cycle-timing.svg)
+
+*Figure 6 — Clock-by-clock execution of `LDI R0,7`, `LDI R1,5`, and
+`ADD R2,R0,R1`. Fetch periods hold the PC and do not retire; execute periods
+write the destination and pulse retirement once. On the final execute edge,
+the ALU result `0x0C` is written to `R2`, the `{Z,N,C,V}` flags become
+`0000`, and the PC advances from 2 to 3.*
+
+The same commit rule applies to other instructions, but the selected data
+path and enables differ:
+
+| Class / example | What is prepared during `FETCH` | What happens in `EXECUTE` when it commits | PC / retirement effect |
+| --- | --- | --- | --- |
+| `LDI R0,7` | Instruction and `imm8` are decoded; immediate is available to write-back. | `rf_we=1`, `wb_sel=imm8`; register file writes `R0=0x07` on the rising edge. | PC increments; one retire pulse. |
+| `ADD R2,R0,R1` | Register-file read ports provide operands; ALU is combinational. | `rf_we=1`, `flags_we=1`, `wb_sel=ALU`; result and `{Z,N,C,V}` are committed. | PC increments; one retire pulse. |
+| `LD R2,[R1]` | `R1` supplies the data-memory address; RAM read is combinational. | `wb_sel=DMEM`; destination register receives the addressed byte. `LD` does not update flags. | PC increments; one retire pulse. |
+| `ST [R1],R2` | Register-file read ports provide address and store data. | `mem_we=1`; data RAM writes `R2` at address `R1` on the rising edge. | PC increments; one retire pulse. |
+| `CMP R0,R1` / branch | ALU subtracts the operands and flags are available to branch logic. | `CMP` updates flags but not a general register. `Bcc` tests the selected flag without changing it. | `CMP` increments PC; a taken branch loads `addr9`, otherwise PC increments. |
+| `IN R2,0x00` / `OUT 0x02,R2` | Port, direction, and output byte are decoded/routed. | I/O request remains asserted in `EXECUTE`; when ready, `IN` writes I/O read data to `R2`, or `OUT` is accepted by the selected port. | PC increments only on completion; a wait holds the same instruction and does not retire. |
+| `HLT` | Opcode `0xF` is decoded. | It retires once and changes the FSM to `HALT`; no PC increment is enabled. | PC holds; no further instructions retire until reset. |
+
+This organization is multi-cycle but not pipelined: only one instruction
+occupies the control FSM at a time. There is no 1-stage-to-3-stage pipeline
+transformation in this implementation, so pipeline hazard/forwarding claims
+from other designs do not apply.
 
 ### Timing diagram: an I/O request with wait states
 
 ![Multi-cycle timing diagram showing the CPU holding an I/O request until ready](report/images/io-wait-timing.svg)
 
-*Figure 2 — While `io_ready=0`, the FSM remains in `EXECUTE` and the current
-instruction/request are held. When ready becomes high, the request commits
-and the instruction retires once.*
+*Figure 7 — While `io_ready=0`, the FSM remains in `EXECUTE` and the current
+instruction/request are held. In the illustrated `OUT` at PC `0x03`, four
+execute periods are shown: the first three have `io_ready=0` and no
+retirement; the fourth has `io_ready=1` and commits once. The following
+`FETCH` uses PC `0x04`. The exact number of wait cycles depends on the
+addressed peripheral.*
 
 ## 10. Reported bugs and resolutions
 
@@ -501,8 +739,8 @@ reference-model regression as a substitute for an official suite.
 | Simulation-only memory initialization evidence | Synthesize and test on the target FPGA | Confirms actual memory mapping, reset, timing, and board behavior |
 | No measured maximum clock or external-device throughput | Add timing constraints and board-level measurement | Requires the target board, pin constraints, and electrical measurements |
 
-No measured FPGA frequency, silicon/board CPI, gate count, power, or synthesis
-result is claimed in this project README.
+No measured FPGA frequency, silicon/board CPI, target-mapped gate count,
+power, or device-specific synthesis result is claimed in this project README.
 
 ## 15. Key takeaways and lessons learned
 
@@ -536,39 +774,50 @@ include an assembly editor, run status, cycle and retirement counts, register
 and flag state, instruction trace, instruction/data memory information, SPI
 frame observation, and a VCD-derived waveform viewer.
 
-### Figure 3 — Dashboard
+Figures 8–11 document the dashboard, the addition-program execution and its
+final state, and the captured SPI transfer. Read them alongside Figures 4–7:
+the earlier timing diagrams explain the cycle and protocol behavior that
+these run screenshots illustrate.
+
+### Figure 8 — Dashboard
 
 ![DSD-8 Processor dashboard landing page](report/images/dashboard-home.png)
 
-*Project dashboard and navigation to the architecture, workbench, execution,
-waveforms, memory, SPI, and verification sections.*
+*Figure 8 — Dashboard landing page and navigation to the architecture,
+workbench, execution, waveforms, memory, SPI, and verification sections.
+This is the entry point to the local RTL-backed demonstration described in
+Section 16.*
 
-### Figure 4 — Assembly workbench
+### Figure 9 — Assembly workbench
 
 ![Assembly workbench running the addition example in the Verilog RTL](report/images/program-workbench.png)
 
-*The workbench running the add-and-display program through the RTL simulation
-path.*
+*Figure 9 — The workbench running the add-and-display program through the
+Icarus Verilog RTL simulation path; it is not a JavaScript-only CPU model.*
 
-### Figure 5 — Final state and cycle trace
+### Figure 10 — Final state and cycle trace
 
 | Final register state | Cycle-by-cycle instruction trace |
 | --- | --- |
 | <img src="report/images/processor-state-final.png" width="460" alt="Final register values for the addition example: R0 equals 7, R1 equals 5, and R2 equals 12"> | <img src="report/images/instruction-trace-final.png" width="460" alt="RTL instruction trace showing fetch and execute cycles for the addition program"> |
 
-*The simulation ends with `R0=0x07`, `R1=0x05`, and `R2=0x0C`. The trace
-shows the captured instruction execution and retirement.*
+*Figure 10 — Left: final state after the addition example
+(`R0=0x07`, `R1=0x05`, `R2=0x0C`). Right: captured fetch/execute timeline and
+retirement events. The numerical cycle-by-cycle explanation appears in
+Section 9.*
 
-### Figure 6 — SPI exchange and pin waveform
+### Figure 11 — SPI exchange and pin waveform
 
 | SPI frame observer | SPI pin waveform |
 | --- | --- |
 | <img src="report/images/spi-exchange.png" width="460" alt="SPI observer showing transmit byte A6, simulated receive byte 5A, and an eight-bit frame"> | <img src="report/images/spi-waveform-labeled.png" width="460" alt="Waveforms with labels for Clock, MOSI, MISO, SCLK, and active-low chip select"> |
 
-*The shown simulation sends `0xA6`, receives the configured simulated
-response `0x5A`, clocks eight bits, and releases chip select. The captures
-come from an earlier dashboard version; they illustrate the RTL run, while
-the current dashboard layout may differ.*
+*Figure 11 — Captured RTL demonstration: the simulated slave returns
+`0x5A` while the processor sends `0xA6`; the frame contains eight bits and
+releases chip select at completion. The capture comes from an earlier
+dashboard version and is presented as run evidence, not as the current
+interface design or a physical-device capture. Figure 5 is the protocol
+timing explanation; this figure is the captured run.*
 
 The image files are in [`report/images/`](report/images/). The full
 [HTML project report](report/report.html) includes further diagrams,
@@ -673,6 +922,9 @@ Useful project documents:
   — compiler, simulator, and VCD workflow.
 - [Verilator User's Guide](https://verilator.org/guide/latest/)
   — lint and RTL analysis.
+- [Yosys documentation](https://yosyshq.readthedocs.io/projects/yosys/en/latest/)
+  — command and generic RTL synthesis reference used for the reported
+  `synth -noabc` flow.
 - [Flask documentation](https://flask.palletsprojects.com/en/stable/)
   — local dashboard web framework.
 - [Visual Studio Code documentation](https://code.visualstudio.com/docs)
@@ -697,6 +949,6 @@ outline is:
 6. Have each member describe an individual contribution, challenge, and
    lesson learned.
 
-Before final submission, add the video link/file, confirm the division of
-team responsibilities, and rerun the documented tests on the submission
-environment.
+Before final submission, record and attach the video, add its link here and in
+the HTML report, include each member's personal reflection, and rerun the
+documented tests on the submission environment.

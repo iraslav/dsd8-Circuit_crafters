@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="420" viewBox="0 0 1160 420" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 SPI memory-mapped registers</title>
+  <desc id="desc">Four byte-wide SPI registers: divider at port 0x50, status at 0x51 with busy and RX-valid bits, transmit data at 0x52, and received data at 0x53. Each divider value D sets SCLK to processor clock divided by twice D plus one.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .h{font-size:14px;font-weight:700}
+      .m{font-size:12px;fill:#526579}
+      .bit{font:12px Consolas,monospace;font-weight:700}
+      .addr{font:14px Consolas,monospace;font-weight:700}
+    </style>
+  </defs>
+  <rect x="12" y="12" width="1136" height="396" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+  <text class="h" x="34" y="42">SPI registers occupy ports 0x50–0x53; the CPU accesses them with IN and OUT.</text>
+  <g class="m" text-anchor="middle">
+    <text x="674" y="73">bit 7</text><text x="726" y="73">6</text><text x="778" y="73">5</text><text x="830" y="73">4</text>
+    <text x="882" y="73">3</text><text x="934" y="73">2</text><text x="986" y="73">1</text><text x="1038" y="73">0</text>
+  </g>
+  <g>
+    <text class="addr" x="34" y="121">0x50</text><text class="h" x="126" y="112">Divider</text><text class="m" x="126" y="132">read/write · D</text>
+    <rect x="622" y="91" width="416" height="54" rx="7" fill="#fef3c7" stroke="#d6b252"/>
+    <text class="bit" x="830" y="124" text-anchor="middle">D[7:0]</text>
+
+    <text class="addr" x="34" y="196">0x51</text><text class="h" x="126" y="187">Status</text><text class="m" x="126" y="207">read only</text>
+    <rect x="622" y="166" width="312" height="54" rx="7" fill="#eef2f7" stroke="#c5d0da"/>
+    <rect x="934" y="166" width="52" height="54" fill="#dcfce7" stroke="#25845a"/>
+    <rect x="986" y="166" width="52" height="54" rx="7" fill="#dbeafe" stroke="#397bb3"/>
+    <text class="bit" x="778" y="199" text-anchor="middle">000000</text>
+    <text class="bit" x="960" y="199" text-anchor="middle">RX-valid</text><text class="bit" x="1012" y="199" text-anchor="middle">busy</text>
+
+    <text class="addr" x="34" y="271">0x52</text><text class="h" x="126" y="262">Transmit byte</text><text class="m" x="126" y="282">write starts one frame</text>
+    <rect x="622" y="241" width="416" height="54" rx="7" fill="#dbeafe" stroke="#397bb3"/>
+    <text class="bit" x="830" y="274" text-anchor="middle">TX[7:0] · MSB first</text>
+
+    <text class="addr" x="34" y="346">0x53</text><text class="h" x="126" y="337">Received byte</text><text class="m" x="126" y="357">read consumes RX-valid</text>
+    <rect x="622" y="316" width="416" height="54" rx="7" fill="#dcfce7" stroke="#25845a"/>
+    <text class="bit" x="830" y="349" text-anchor="middle">RX[7:0]</text>
+  </g>
+  <text class="m" x="34" y="393">SPI clock: fSCLK = fCPU / [2 × (D + 1)]. D=0 gives fCPU/2; D=3 gives fCPU/8. Values are divider settings, not measured board frequencies.</text>
+</svg>

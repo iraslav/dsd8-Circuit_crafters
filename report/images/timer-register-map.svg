@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="260" viewBox="0 0 1080 260" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 eight-bit timer registers and update path</title>
+  <desc id="desc">Port 0x31 controls timer enable with bit zero and clears the counter when bit one is written. While enabled, an eight-bit counter increments once per processor clock and can be read at port 0x30. There is no programmable prescaler or frequency register.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#426788"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#203247}
+      .h{font-size:14px;font-weight:700}
+      .m{font-size:12px;fill:#526579}
+      .a{font:13px Consolas,monospace;font-weight:700}
+    </style>
+  </defs>
+  <rect x="12" y="12" width="1056" height="236" rx="16" fill="#fbfdff" stroke="#dbe5ed"/>
+  <rect x="42" y="72" width="210" height="86" rx="10" fill="#eaf3fb" stroke="#397bb3" stroke-width="2"/>
+  <text class="h" x="147" y="101" text-anchor="middle">PORT 0x31 · CONTROL</text>
+  <text class="a" x="147" y="126" text-anchor="middle">bit 0 = enable</text><text class="a" x="147" y="146" text-anchor="middle">bit 1 = clear count</text>
+  <rect x="396" y="72" width="240" height="86" rx="10" fill="#edf8f1" stroke="#25845a" stroke-width="2"/>
+  <text class="h" x="516" y="101" text-anchor="middle">8-BIT TIMER COUNTER</text>
+  <text class="m" x="516" y="126" text-anchor="middle">increments each CPU clock while enabled</text>
+  <text class="m" x="516" y="146" text-anchor="middle">wraps naturally from 0xFF to 0x00</text>
+  <rect x="780" y="72" width="250" height="86" rx="10" fill="#fef3c7" stroke="#d6b252" stroke-width="2"/>
+  <text class="h" x="905" y="101" text-anchor="middle">PORT 0x30 · COUNT</text>
+  <text class="m" x="905" y="126" text-anchor="middle">read current 8-bit count</text><text class="m" x="905" y="146" text-anchor="middle">no programmable prescaler</text>
+  <path d="M252 102H396" fill="none" stroke="#426788" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text class="m" x="324" y="91" text-anchor="middle">control write</text>
+  <path d="M636 118H780" fill="none" stroke="#426788" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text class="m" x="708" y="106" text-anchor="middle">count read</text>
+  <text class="m" x="42" y="202">The timer register logic is in rtl/dsd8_system.v; sim/peripherals.v contains a matching reference model for the RTL regression harness.</text>
+  <text class="m" x="42" y="223">Its rate is the processor clock while enabled. A divided/programmable timer frequency is not implemented or claimed.</text>
+</svg>
