@@ -4,7 +4,7 @@
 
 **Digital System Design · Circuit Crafters**
 
-**Team:** Khan Muhammad · Ali Hyder Khan · Mohsin Ali Raza
+**Team:** Ali Hyder Khan · Khan Muhammad · Mohsin Ali Raza
 
 **Implementation:** Verilog RTL · Python toolchain · Flask simulation dashboard
 
@@ -96,24 +96,28 @@ adding new processor opcodes.
 
 ### System block diagram
 
-Figure 1 summarizes how the baseline fetch path, datapath, write-back path,
-control FSM, and I/O boundary connect. It is a conceptual view of the
-implemented RTL hierarchy, not a synthesized netlist.
+Figure 1 shows the processor architecture diagram used in the live dashboard.
+It follows the baseline fetch path, datapath, write-back path, control FSM,
+and I/O boundary; it is a view of the implemented RTL hierarchy, not a
+synthesized netlist.
 
-![DSD-8 processor architecture showing the CPU datapath, I/O bus, peripherals, and SPI master](report/images/processor-architecture.svg)
+![DSD-8 processor architecture showing the CPU datapath, I/O bus, board I/O, and SPI master](report/images/dashboard-architecture.png)
 
-*Figure 1 — DSD-8 baseline datapath and memory-mapped I/O. The program counter
-addresses the instruction ROM; the decoder selects register operands; ALU,
-data-memory, immediate, and peripheral-read values converge at write-back.
-The I/O bus routes port requests to board/timer logic and, when enabled, the
-SPI master. Solid blue arrows show data/address flow, dashed purple arrows
-show control, and teal arrows show I/O routing. The data-memory address and
-store data come directly from register-file read ports, not from the ALU.*
+*Figure 1 — Dashboard architecture diagram of DSD-8 and its memory-mapped
+I/O. The program counter addresses the instruction ROM; the decoder selects
+register operands; and the register file, ALU, data memory, flags, and
+controller form the baseline datapath. The I/O bus routes requests to board
+I/O and the optional SPI master. Solid blue arrows show data/address flow,
+dashed purple arrows show control, and teal arrows show I/O routing. The
+data-memory address and store data come directly from register-file read
+ports, not from the ALU.*
 
 ## 2. Team and task delegation
 
 The project specification (§4.2, requirement R12) groups the baseline RTL
 into three areas. The team confirmed the following member-to-group assignment:
+The portrait cards below follow the specification's Member A, Member B,
+Member C order. Click a portrait to open its full-size image.
 
 <table>
   <thead>
@@ -121,16 +125,16 @@ into three areas. The team confirmed the following member-to-group assignment:
   </thead>
   <tbody>
     <tr>
-      <td align="center"><a href="report/images/Khan_Muhammad.png"><img src="report/images/Khan_Muhammad.png" width="130" alt="Portrait of Khan Muhammad"></a><br><strong>Khan Muhammad</strong></td>
-      <td><strong>Member B · Datapath</strong><br>Register file, arithmetic/logic unit, and architectural flags.<br><code>rtl/register_file.v</code>, <code>rtl/alu.v</code>, <code>rtl/flags_reg.v</code></td>
+      <td align="center"><a href="report/images/Ali_Hyder_Khan.png"><img src="report/images/Ali_Hyder_Khan.png" width="180" alt="Portrait of Ali Hyder Khan"></a><br><strong>Member A · Ali Hyder Khan</strong></td>
+      <td><strong>Fetch and decode</strong><br>Program counter, instruction memory, and instruction-field decoder.<br><code>rtl/prog_counter.v</code>, <code>rtl/instr_memory.v</code>, <code>rtl/instr_decoder.v</code></td>
     </tr>
     <tr>
-      <td align="center"><a href="report/images/Ali_Hyder_Khan.png"><img src="report/images/Ali_Hyder_Khan.png" width="130" alt="Portrait of Ali Hyder Khan"></a><br><strong>Ali Hyder Khan</strong></td>
-      <td><strong>Member A · Fetch and decode</strong><br>Program counter, instruction memory, and instruction-field decoder.<br><code>rtl/prog_counter.v</code>, <code>rtl/instr_memory.v</code>, <code>rtl/instr_decoder.v</code></td>
+      <td align="center"><a href="report/images/Khan_Muhammad.png"><img src="report/images/Khan_Muhammad.png" width="180" alt="Portrait of Khan Muhammad"></a><br><strong>Member B · Khan Muhammad</strong></td>
+      <td><strong>Datapath</strong><br>Register file, arithmetic/logic unit, and architectural flags.<br><code>rtl/register_file.v</code>, <code>rtl/alu.v</code>, <code>rtl/flags_reg.v</code></td>
     </tr>
     <tr>
-      <td align="center"><a href="report/images/Mohsin_Ali_Raza.png"><img src="report/images/Mohsin_Ali_Raza.png" width="130" alt="Portrait of Mohsin Ali Raza"></a><br><strong>Mohsin Ali Raza</strong></td>
-      <td><strong>Member C · Control, memory, and I/O</strong><br>Control FSM, data memory, and memory-mapped I/O bus with ready/wait handling.<br><code>rtl/control_unit.v</code>, <code>rtl/data_memory.v</code>, <code>rtl/io_bus.v</code></td>
+      <td align="center"><a href="report/images/Mohsin_Ali_Raza.png"><img src="report/images/Mohsin_Ali_Raza.png" width="180" alt="Portrait of Mohsin Ali Raza"></a><br><strong>Member C · Mohsin Ali Raza</strong></td>
+      <td><strong>Control, memory, and I/O</strong><br>Control FSM, data memory, and memory-mapped I/O bus with ready/wait handling.<br><code>rtl/control_unit.v</code>, <code>rtl/data_memory.v</code>, <code>rtl/io_bus.v</code></td>
     </tr>
   </tbody>
 </table>
@@ -812,12 +816,11 @@ Section 9.*
 | --- | --- |
 | <img src="report/images/spi-exchange.png" width="460" alt="SPI observer showing transmit byte A6, simulated receive byte 5A, and an eight-bit frame"> | <img src="report/images/spi-waveform-labeled.png" width="460" alt="Waveforms with labels for Clock, MOSI, MISO, SCLK, and active-low chip select"> |
 
-*Figure 11 — Captured RTL demonstration: the simulated slave returns
+*Figure 11 — Freshly captured RTL demonstration: the simulated slave returns
 `0x5A` while the processor sends `0xA6`; the frame contains eight bits and
-releases chip select at completion. The capture comes from an earlier
-dashboard version and is presented as run evidence, not as the current
-interface design or a physical-device capture. Figure 5 is the protocol
-timing explanation; this figure is the captured run.*
+releases chip select at completion. These captures show the current dashboard
+after local RTL runs; they are run evidence, not a physical-device capture.
+Figure 5 is the protocol timing explanation; this figure is the captured run.*
 
 The image files are in [`report/images/`](report/images/). The full
 [HTML project report](report/report.html) includes further diagrams,
