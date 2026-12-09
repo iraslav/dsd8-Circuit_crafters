@@ -5,11 +5,11 @@
 //
 // Section 5.5's note on deliberate field overlaps applies here: rd and
 // cond are the same bits; imm8 and port are the same bits; rs1 and the
-// top of addr9 overlap. All fields are extracted unconditionally from
-// the bit positions given in Appendix A -- the control unit (and the
-// direction gating in dsd8_cpu) choose which ones are meaningful, based
-// on opcode. This module never looks at opcode to decide what to output.
-
+// top of addr9 overlap. Extract all of them unconditionally from the
+// bit positions given in Appendix A -- the control unit is what
+// chooses which ones are meaningful, based on opcode. This module
+// should never look at opcode to decide what to output.
+//
 module instr_decoder (
     input  wire [15:0] instr,
     output wire [3:0]  opcode,   // instr[15:12]

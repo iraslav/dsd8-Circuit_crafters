@@ -34,7 +34,7 @@ DMEM_BYTES = 256
 
 
 class Cpu:
-    def __init__(self, imem, switches=0, buttons=0):
+    def __init__(self, imem, switches=0, buttons=0, uart_input=None):
         self.imem = imem
         self.r = [0] * 8
         self.dmem = [0] * DMEM_BYTES
@@ -50,7 +50,7 @@ class Cpu:
         self.seg_value = 0
         self.seg_enable = 0
         self.uart_tx_log = []
-        self.uart_rx_queue = []
+        self.uart_rx_queue = list(uart_input or [])
         self.timer_count = 0
         self.timer_enable = 0
         self.slow_echo_last = 0
@@ -261,9 +261,9 @@ def load_hex(path):
     return words
 
 
-def run(hex_path, max_instrs=100000, switches=0, buttons=0):
+def run(hex_path, max_instrs=100000, switches=0, buttons=0, uart_input=None):
     imem = load_hex(hex_path)
-    cpu = Cpu(imem, switches=switches, buttons=buttons)
+    cpu = Cpu(imem, switches=switches, buttons=buttons, uart_input=uart_input)
     trace_lines = []
     hit_limit = False
     for _ in range(max_instrs):
@@ -298,9 +298,20 @@ def main():
                      help="safety limit for non-halting programs (default 100000)")
     ap.add_argument("--switches", type=lambda s: int(s, 0), default=0, help="initial SWITCHES value")
     ap.add_argument("--buttons", type=lambda s: int(s, 0), default=0, help="initial BUTTONS value")
+    ap.add_argument("--uart-input", default="",
+                    help="comma-separated UART RX bytes, e.g. 0x41,0x42")
     args = ap.parse_args()
 
-    trace_lines, state = run(args.hex, args.max_instrs, args.switches, args.buttons)
+    try:
+        uart_input = [int(value.strip(), 0) for value in args.uart_input.split(",")
+                      if value.strip()]
+        if any(value < 0 or value > 0xFF for value in uart_input):
+            raise ValueError("UART input bytes must be in the range 0..255")
+    except ValueError as exc:
+        ap.error(f"invalid --uart-input: {exc}")
+
+    trace_lines, state = run(args.hex, args.max_instrs, args.switches, args.buttons,
+                             uart_input=uart_input)
 
     with open(args.trace, "w") as f:
         for t in trace_lines:

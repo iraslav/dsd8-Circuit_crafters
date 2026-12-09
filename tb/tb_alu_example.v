@@ -2,10 +2,6 @@
 // testbench, for the pattern Section 8.5 (R24) requires of every
 // module, not just the ALU.
 //
-// This testbench will FAIL against the placeholder alu.v in this
-// template -- that is expected and correct: it means the harness is
-// doing its job. It stops failing once you implement alu.v for real.
-//
 // What makes a testbench "self-checking": it computes the expected
 // result *independently* of the DUT (the `expected_*` functions below
 // are a second, independent statement of Section 2.3's truth table --
@@ -16,12 +12,9 @@
 // "TESTBENCH: PASS" or "TESTBENCH: FAIL" on stdout -- keep that
 // convention in every unit testbench you write for the other modules.
 //
-// This is a small DIRECTED test (one vector per opcode, plus the
-// documented corner-case operands 0x00/0x01/0x7F/0x80/0xFF). It does
-// NOT satisfy R24's "at least 10,000 random operand pairs" requirement
-// by itself -- extend it (or write a second testbench) with a
-// constrained-random loop before you rely on it for your verification
-// report.
+// The directed vectors exercise every opcode and the corner cases.
+// The seeded loop then checks 10,000 constrained-random operand pairs
+// across all eight operations and prints corner-case coverage counts.
 
 `timescale 1ns/1ps
 
@@ -34,6 +27,12 @@ module tb_alu_example;
 
     integer errors;
     integer i;
+    integer op_index;
+    integer seed;
+    integer corner_a [0:4];
+    integer corner_b [0:4];
+    integer corner;
+    reg [7:0] random_a, random_b;
 
     alu dut (
         .a(a), .b(b), .op(op),
@@ -83,16 +82,12 @@ module tb_alu_example;
     function expected_overflow;
         input [7:0] fa, fb;
         input [3:0] fop;
-        reg [7:0] full_result;
         reg result7, a7;
+        reg [7:0] exp_result;
         begin
-            // Verilog-2005 does not allow a bit-select directly on a function
-            // call result, so latch the full result into a temp first
-            // (baseline fix M1 -- the original line did not compile under
-            // iverilog -g2005 or -g2012).
-            full_result = expected_result(fa, fb, fop);
             a7 = fa[7];
-            result7 = full_result[7];
+            exp_result = expected_result(fa, fb, fop);
+            result7 = exp_result[7];
             case (fop)
                 4'h4:    expected_overflow = (fa[7] == fb[7]) && (result7 != a7);
                 4'h5, 4'hB: expected_overflow = (fa[7] != fb[7]) && (result7 != a7);
@@ -123,8 +118,27 @@ module tb_alu_example;
         end
     endtask
 
+    function integer corner_index;
+        input [7:0] value;
+        begin
+            case (value)
+                8'h00: corner_index = 0;
+                8'h01: corner_index = 1;
+                8'h7F: corner_index = 2;
+                8'h80: corner_index = 3;
+                8'hFF: corner_index = 4;
+                default: corner_index = -1;
+            endcase
+        end
+    endfunction
+
     initial begin
         errors = 0;
+        seed = 32'h5EED_1234;
+        for (i = 0; i < 5; i = i + 1) begin
+            corner_a[i] = 0;
+            corner_b[i] = 0;
+        end
 
         // one directed vector per opcode
         check(8'h05, 8'h03, 4'h4, "ADD");
@@ -147,6 +161,44 @@ module tb_alu_example;
             check(a, 8'h01, 4'h5, "SUB corner (a)");
             check(8'h01, a, 4'h5, "SUB corner (b)");
         end
+
+        for (i = 0; i < 10000; i = i + 1) begin
+            random_a = $random(seed);
+            random_b = $random(seed);
+            if (i < 5) begin
+                case (i)
+                    0: random_a = 8'h00;
+                    1: random_a = 8'h01;
+                    2: random_a = 8'h7F;
+                    3: random_a = 8'h80;
+                    4: random_a = 8'hFF;
+                endcase
+            end
+            if (i >= 5 && i < 10) begin
+                case (i - 5)
+                    0: random_b = 8'h00;
+                    1: random_b = 8'h01;
+                    2: random_b = 8'h7F;
+                    3: random_b = 8'h80;
+                    4: random_b = 8'hFF;
+                endcase
+            end
+
+            corner = corner_index(random_a);
+            if (corner >= 0) corner_a[corner] = corner_a[corner] + 1;
+            corner = corner_index(random_b);
+            if (corner >= 0) corner_b[corner] = corner_b[corner] + 1;
+
+            for (op_index = 0; op_index < 8; op_index = op_index + 1) begin
+                check(random_a, random_b, op_index + 4, "random");
+            end
+        end
+
+        $display("RANDOM: 10000 operand pairs x 8 operations");
+        $display("CORNER COVERAGE (a,b): 00=%0d,%0d 01=%0d,%0d 7F=%0d,%0d 80=%0d,%0d FF=%0d,%0d",
+                 corner_a[0], corner_b[0], corner_a[1], corner_b[1],
+                 corner_a[2], corner_b[2], corner_a[3], corner_b[3],
+                 corner_a[4], corner_b[4]);
 
         if (errors == 0) begin
             $display("TESTBENCH: PASS");

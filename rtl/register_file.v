@@ -8,18 +8,9 @@
 //   - reads are combinational
 //   - a write and a read of the same register on the same cycle return
 //     the OLD value on the read ports; the new value is visible from
-//     the next cycle onward. This falls out naturally from the standard
-//     structure below (combinational read + non-blocking write at the
-//     clock edge) -- no write-through forwarding is added, because that
-//     would not match the reference behaviour.
+//     the next cycle onward (do not add write-through forwarding you
+//     were not asked for -- it will not match the reference)
 //
-// R0 is an ordinary writable register here, not a constant-zero
-// register (spec Section 2.1).
-//
-// How it works: on each rising clock edge, reset clears all registers;
-// otherwise, an enabled write stores `wd` in `wa`. The two read outputs
-// continuously reflect the registers selected by `ra1` and `ra2`.
-
 module register_file (
     input  wire       clk,
     input  wire       rst_n,
@@ -40,8 +31,10 @@ module register_file (
             for (i = 0; i < 8; i = i + 1) begin
                 regs[i] <= 8'h00;
             end
-        end else if (we) begin
-            regs[wa] <= wd;
+        end else begin
+            if (we) begin
+                regs[wa] <= wd;
+            end
         end
     end
 

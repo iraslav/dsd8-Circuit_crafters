@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="275" viewBox="0 0 960 275" role="img" aria-labelledby="timing-title timing-desc">
+            <title id="timing-title">Multi-cycle instruction timing with I/O wait states</title>
+            <desc id="timing-desc">FETCH is followed by EXECUTE. If io_ready is low, the processor holds the same PC and I/O request across wait cycles. When io_ready rises, the instruction retires once and PC advances.</desc>
+            <text x="8" y="42" font-size="13" font-weight="700">Clock edge</text>
+            <text x="8" y="82" font-size="13" font-weight="700">FSM state</text>
+            <text x="8" y="122" font-size="13" font-weight="700">PC / instruction</text>
+            <text x="8" y="162" font-size="13" font-weight="700">I/O request</text>
+            <text x="8" y="202" font-size="13" font-weight="700">io_ready</text>
+            <text x="8" y="242" font-size="13" font-weight="700">retire</text>
+            <g font-family="monospace" font-size="12" text-anchor="middle">
+              <text x="310" y="42">t0</text><text x="405" y="42">t1</text><text x="500" y="42">t2</text><text x="595" y="42">t3</text><text x="690" y="42">t4</text><text x="785" y="42">t5</text><text x="880" y="42">t6</text>
+              <text x="310" y="82">FETCH</text><text x="405" y="82">EXECUTE</text><text x="500" y="82">EXECUTE</text><text x="595" y="82">EXECUTE</text><text x="690" y="82">EXECUTE</text><text x="785" y="82">FETCH</text><text x="880" y="82">EXECUTE</text>
+              <text x="310" y="122">0x03 / OUT</text><text x="405" y="122">0x03 / OUT</text><text x="500" y="122">0x03 / OUT</text><text x="595" y="122">0x03 / OUT</text><text x="690" y="122">0x03 / OUT</text><text x="785" y="122">0x04</text><text x="880" y="122">0x04</text>
+              <text x="310" y="162">—</text><text x="405" y="162">held high</text><text x="500" y="162">held high</text><text x="595" y="162">held high</text><text x="690" y="162">held high</text><text x="785" y="162">—</text><text x="880" y="162">—</text>
+              <text x="310" y="202">—</text><text x="405" y="202">0</text><text x="500" y="202">0</text><text x="595" y="202">0</text><text x="690" y="202">1</text><text x="785" y="202">—</text><text x="880" y="202">—</text>
+              <text x="310" y="242">0</text><text x="405" y="242">0</text><text x="500" y="242">0</text><text x="595" y="242">0</text><text x="690" y="242">1</text><text x="785" y="242">0</text><text x="880" y="242">1</text>
+            </g>
+            <g stroke="#d7e0e8" stroke-width="1"><path d="M270 25V255M358 25V255M453 25V255M548 25V255M643 25V255M738 25V255M833 25V255M928 25V255"/></g>
+            <path d="M360 55H738" stroke="#d49b20" stroke-width="3"/><text x="548" y="68" text-anchor="middle" fill="#805500" font-size="11">wait: keep instruction and request stable</text>
+            <path d="M738 218V229H833" fill="none" stroke="#16845a" stroke-width="2"/><text x="784" y="261" text-anchor="middle" fill="#16794b" font-size="11">commit once</text>
+          </svg>

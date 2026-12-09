@@ -16,6 +16,7 @@ if ! command -v verilator >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Linting rtl/*.v with: verilator --lint-only -Wall"
+echo "Linting baseline and SPI top levels with: verilator --lint-only -Wall"
 verilator --lint-only -Wall --top-module dsd8_top rtl/*.v
+verilator --lint-only -Wall --top-module dsd8_spi_top rtl/*.v
 echo "lint: clean"

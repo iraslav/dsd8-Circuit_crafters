@@ -21,13 +21,12 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RTL = REPO_ROOT / "rtl"
-SIM = REPO_ROOT / "sim"
 TB_DIR = REPO_ROOT / "tb"
 BUILD_DIR = REPO_ROOT / "build" / "unit"
 
 
-def run(cmd, **kwargs):
-    return subprocess.run(cmd, capture_output=True, text=True, **kwargs)
+def run(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True)
 
 
 def main():
@@ -45,28 +44,28 @@ def main():
             sys.exit(3)
 
     rtl_sources = [str(p) for p in sorted(RTL.glob("*.v"))]
-    # sim/peripherals.v is included too: integration testbenches (e.g.
-    # tb_dsd8_cpu) instantiate the reference peripheral models, and the
-    # extra unused module definitions are harmless to every other tb.
-    sim_sources = [str(p) for p in sorted(SIM.glob("*.v"))]
 
     n_pass = 0
     results = []
     for tb_path in tb_files:
         sim_bin = BUILD_DIR / (tb_path.stem + ".vvp")
-        compile_cmd = ["iverilog", "-g2005", "-o", str(sim_bin)] + rtl_sources + sim_sources + [str(tb_path)]
+        compile_cmd = ["iverilog", "-g2005", "-s", tb_path.stem,
+                       "-o", str(sim_bin)] + rtl_sources + [str(tb_path)]
         r = run(compile_cmd)
         if r.returncode != 0:
             results.append((tb_path.name, "ERROR", f"compile failed:\n{r.stdout}{r.stderr}"))
             continue
 
-        # cwd=BUILD_DIR gives every testbench a stable working directory for
-        # any file I/O it does (image files, traces), regardless of where the
-        # script itself was invoked from.
-        r = run(["vvp", str(sim_bin)], cwd=str(BUILD_DIR))
+        r = subprocess.run(["vvp", str(sim_bin)], capture_output=True, text=True,
+                           cwd=REPO_ROOT)
         output = r.stdout + r.stderr
-        if "TESTBENCH: PASS" in output:
-            results.append((tb_path.name, "PASS", None))
+        if r.returncode != 0:
+            results.append((tb_path.name, "ERROR",
+                            f"simulation exited with status {r.returncode}:\n{output}"))
+        elif "TESTBENCH: PASS" in output:
+            coverage = [line for line in output.splitlines()
+                        if line.startswith("CORNER COVERAGE")]
+            results.append((tb_path.name, "PASS", "\n".join(coverage) or None))
             n_pass += 1
         elif "TESTBENCH: FAIL" in output:
             fail_line = next((l for l in output.splitlines() if "TESTBENCH: FAIL" in l), "")

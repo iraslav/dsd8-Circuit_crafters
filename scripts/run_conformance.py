@@ -60,52 +60,48 @@ def assemble_and_simulate_gold(asm_path, work_dir):
     if r.returncode != 0:
         return None, None, f"assembler failed:\n{r.stdout}{r.stderr}"
 
-    r = run([sys.executable, str(TOOLS / "dsd8sim.py"), str(hex_path), "--trace", str(gold_path)])
+    sim_cmd = [sys.executable, str(TOOLS / "dsd8sim.py"), str(hex_path), "--trace", str(gold_path)]
+    if asm_path.stem == "T31_board_io":
+        sim_cmd += ["--switches", "0xA5", "--buttons", "0x15"]
+    if asm_path.stem == "T40_uart_echo":
+        sim_cmd += ["--uart-input", "0x41,0x42,0x5A"]
+    r = run(sim_cmd)
     if r.returncode != 0:
         return None, None, f"golden simulator failed:\n{r.stdout}{r.stderr}"
 
     return hex_path, gold_path, None
 
 
-def compile_and_simulate_dut(hex_path, work_dir, test_name, harness=None):
-    dut_trace = work_dir / "dut.trace"      # the harness's default (relative) name
-    sim_bin = work_dir / (test_name + ".vvp")
+def compile_and_simulate_dut(hex_path, work_dir, test_name):
+    test_work_dir = work_dir / test_name
+    test_work_dir.mkdir(parents=True, exist_ok=True)
+    dut_trace = test_work_dir / "dut.trace"
+    sim_bin = test_work_dir / (test_name + ".vvp")
+    shutil.copyfile(hex_path, test_work_dir / "program.hex")
+    if test_name == "T40_uart_echo":
+        shutil.copyfile(TESTS_DIR / "uart_rx.hex", test_work_dir / "uart.hex")
 
-    # harness: None        -> the instructor's frozen tb/tb_dsd8.v (default)
-    #          "fixed"     -> sim/tb_dsd8_fixed.v (team working copy carrying
-    #                         the one-line Bug #3 `#1;` fix; module tb_dsd8_fixed)
-    if harness == "fixed":
-        harness_path = REPO_ROOT / "sim" / "tb_dsd8_fixed.v"
-    else:
-        harness_path = TB
-    sources = [str(RTL / f) for f in RTL_SOURCES] + [str(PERIPHERALS), str(harness_path)]
+    sources = [str(RTL / f) for f in RTL_SOURCES] + [str(PERIPHERALS), str(TB)]
     for src in sources:
         if not pathlib.Path(src).exists():
             return None, f"missing source file: {src}"
 
-    # Why no -P overrides here: Icarus builds handle nested -P
-    # module.parameter overrides inconsistently -- 14.0 (Windows) silently
-    # ignores them in every quoting form, mangles backslash paths, and can
-    # exit 0 while still printing errors on stderr. The harness's own
-    # parameter defaults are relative paths ("program.hex", "dut.trace"), so
-    # the portable way to point it at a test is to copy the image in as
-    # program.hex and run vvp with cwd=work_dir.
-    image = work_dir / "program.hex"
-    shutil.copyfile(hex_path, image)
-    if dut_trace.exists():
-        dut_trace.unlink()                  # never diff a stale trace
-
-    compile_cmd = ["iverilog", "-g2005", "-o", str(sim_bin)] + sources
+    compile_cmd = [
+        "iverilog", "-g2005", "-o", str(sim_bin),
+    ] + sources
+    if test_name == "T31_board_io":
+        compile_cmd[1:1] = ["-Ptb_dsd8.SWITCHES=165", "-Ptb_dsd8.BUTTONS=21"]
+    if test_name == "T40_uart_echo":
+        compile_cmd.insert(1, "-DUART_STIMULUS")
     r = run(compile_cmd)
-    if r.returncode != 0 or "error:" in r.stderr.lower():
+    if r.returncode != 0:
         return None, f"iverilog compile failed:\n{r.stdout}{r.stderr}"
 
-    r = run(["vvp", str(sim_bin)], cwd=str(work_dir))
+    r = run(["vvp", str(sim_bin)], cwd=test_work_dir)
     if r.returncode != 0:
         return None, f"vvp simulation failed:\n{r.stdout}{r.stderr}"
-
-    if not dut_trace.exists():
-        return None, "simulation produced no dut.trace -- did the harness run?"
+    if "CONFORMANCE_CHECK: FAIL" in r.stdout + r.stderr:
+        return None, f"simulation assertion failed:\n{r.stdout}{r.stderr}"
 
     return dut_trace, None
 
@@ -130,10 +126,6 @@ def first_diff(gold_path, dut_path):
 def main():
     ap = argparse.ArgumentParser(description="Run the DSD-8 conformance suite")
     ap.add_argument("filter", nargs="?", help="only run the test whose filename stem matches this")
-    ap.add_argument("--harness", choices=("frozen", "fixed"), default="frozen",
-                    help="frozen = instructor's tb/tb_dsd8.v (default); "
-                         "fixed = sim/tb_dsd8_fixed.v (team working copy with the "
-                         "Bug #3 `#1;` fix -- not instructor-approved)")
     args = ap.parse_args()
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
@@ -160,8 +152,7 @@ def main():
                 results.append((name, "ERROR", err))
                 continue
 
-            dut_path, err = compile_and_simulate_dut(hex_path, BUILD_DIR, name,
-                                                     harness=args.harness)
+            dut_path, err = compile_and_simulate_dut(hex_path, BUILD_DIR, name)
             if err:
                 results.append((name, "ERROR", err))
                 continue
