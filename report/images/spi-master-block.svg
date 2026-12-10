@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="700" viewBox="0 0 1240 700" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 memory-mapped SPI master hardware and data flow</title>
+  <desc id="desc">The DSD-8 CPU accesses SPI ports through the I/O bus. The SPI master contains a register interface, divider countdown, transfer controller, and transmit and receive shift registers. Four separate pins connect the master to a simulated SPI slave: MOSI and SCLK and active-low chip select go to the slave, while MISO returns to the master. Status and received data return over the I/O bus.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#172b3b}
+      .title{font-size:22px;font-weight:700}
+      .label{font-size:15px;font-weight:700}
+      .body{font-size:13px}
+      .small{font-size:12px;fill:#42576a}
+      .mono{font:13px Consolas,monospace}
+      .box{stroke:#476176;stroke-width:1.5}
+      .flow{fill:none;stroke:#2869a6;stroke-width:3;marker-end:url(#arrow)}
+      .back{fill:none;stroke:#16836f;stroke-width:3;marker-end:url(#arrowGreen)}
+      .control{fill:none;stroke:#8065ad;stroke-width:2.5;stroke-dasharray:7 5;marker-end:url(#arrowPurple)}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#2869a6"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#16836f"/>
+    </marker>
+    <marker id="arrowPurple" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#8065ad"/>
+    </marker>
+  </defs>
+  <rect width="1240" height="700" fill="#ffffff"/>
+  <text class="title" x="30" y="40">Following one byte from the CPU to the SPI pins and back</text>
+
+  <rect class="box" x="30" y="94" width="250" height="146" rx="12" fill="#eaf2fb"/>
+  <text class="label" x="52" y="124">DSD-8 CPU</text>
+  <text class="body" x="52" y="152">IN / OUT instructions</text>
+  <text class="mono" x="52" y="180">io_port · io_wdata</text>
+  <text class="mono" x="52" y="203">io_rd · io_wr</text>
+  <text class="small" x="52" y="228">EXECUTE waits for io_ready</text>
+
+  <rect class="box" x="350" y="94" width="275" height="146" rx="12" fill="#edf5f2"/>
+  <text class="label" x="372" y="124">Memory-mapped I/O bus</text>
+  <text class="body" x="372" y="153">Decodes ports 0x50-0x53</text>
+  <text class="body" x="372" y="179">Routes request and write data</text>
+  <text class="body" x="372" y="205">Returns read data and ready</text>
+  <text class="small" x="372" y="228">SPI path enabled by SPI_ENABLE</text>
+
+  <rect class="box" x="700" y="76" width="500" height="424" rx="14" fill="#f8fafc"/>
+  <text class="label" x="724" y="109">SPI master · one slave · Mode 0 · 8-bit frame</text>
+
+  <rect class="box" x="728" y="132" width="210" height="112" rx="9" fill="#fff5d8"/>
+  <text class="label" x="746" y="160">CPU-visible registers</text>
+  <text class="mono" x="746" y="186">0x50 DIV · 0x51 STATUS</text>
+  <text class="mono" x="746" y="210">0x52 TX · 0x53 RX data</text>
+  <text class="small" x="746" y="232">RX data held until read</text>
+
+  <rect class="box" x="962" y="132" width="210" height="112" rx="9" fill="#eee9f7"/>
+  <text class="label" x="980" y="160">Transfer controller</text>
+  <text class="body" x="980" y="186">Bit counter · busy · RX-valid</text>
+  <text class="body" x="980" y="210">Generates SCLK and CS_n</text>
+  <text class="small" x="980" y="232">Ready gates DIV/TX writes</text>
+
+  <rect class="box" x="728" y="302" width="210" height="102" rx="9" fill="#eaf2fb"/>
+  <text class="label" x="746" y="332">Divider countdown</text>
+  <text class="body" x="746" y="360">Sets SCLK half-period</text>
+  <text class="small" x="746" y="384">D + 1 processor clocks</text>
+
+  <rect class="box" x="962" y="302" width="210" height="102" rx="9" fill="#edf5f2"/>
+  <text class="label" x="980" y="332">TX / RX shifters</text>
+  <text class="body" x="980" y="360">TX: MSB first on MOSI</text>
+  <text class="body" x="980" y="384">RX: sample MISO on rising edge</text>
+
+  <path class="flow" d="M280 151H350"/>
+  <text class="small" x="315" y="137" text-anchor="middle">request</text>
+  <path class="back" d="M350 207H280"/>
+  <text class="small" x="315" y="232" text-anchor="middle">read data / ready</text>
+
+  <path class="flow" d="M625 151H728"/>
+  <text class="small" x="676" y="137" text-anchor="middle">request / write data</text>
+  <path class="back" d="M728 207H625"/>
+  <text class="small" x="676" y="232" text-anchor="middle">status / RX data</text>
+
+  <path class="control" d="M938 183H962"/>
+  <path class="control" d="M833 244V302"/>
+  <path class="control" d="M938 353H950V270H1067V244"/>
+  <path class="control" d="M1067 244V302"/>
+
+  <path class="flow" d="M775 500V580"/>
+  <text class="small" x="775" y="548" text-anchor="middle">MOSI</text>
+  <path class="back" d="M900 580V500"/>
+  <text class="small" x="900" y="548" text-anchor="middle">MISO</text>
+  <path class="flow" d="M1025 500V580"/>
+  <text class="small" x="1025" y="548" text-anchor="middle">SCLK</text>
+  <path class="flow" d="M1150 500V580"/>
+  <text class="small" x="1150" y="548" text-anchor="middle">CS_n</text>
+
+  <rect class="box" x="700" y="580" width="500" height="82" rx="12" fill="#edf5f2"/>
+  <text class="label" x="724" y="608">Simulated SPI slave</text>
+  <text class="body" x="724" y="632">Receives MOSI; supplies the configured MISO reply, e.g. 0x5A.</text>
+  <text class="small" x="724" y="652">Used for RTL verification; not an external device.</text>
+
+  <text class="small" x="30" y="682">Software sequence: write TX at 0x52 → poll RX-valid at 0x51 → read the completed byte at 0x53.</text>
+</svg>
