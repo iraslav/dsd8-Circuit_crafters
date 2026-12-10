@@ -22,9 +22,20 @@ ordinary DSD-8 `IN` and `OUT` instructions; the original baseline
 > The dashboard uses a simulated SPI slave; no physical FPGA or external SPI
 > device is claimed as tested.
 
-This report follows the design from the architectural contract, through
-instruction encoding and the baseline datapath, to clock-level execution,
-peripherals, integration, and verification evidence.
+## Abstract
+
+This report explains the DSD-8 baseline processor and its memory-mapped
+SPI Mode 0 extension through one concrete transaction: the CPU writes
+`0xA6` to the SPI transmit register and later reads the simulated reply
+`0x5A`. The processor architecture and a short addition program establish
+how instructions are fetched, decoded, executed, and retired. The SPI
+hardware diagram then follows the request from the CPU through the I/O bus,
+divider and shift registers, to the serial pins and back to the CPU. The
+final sections describe implementation assumptions, verification evidence,
+cycle counts, and design limitations.
+
+**Keywords:** DSD-8, multi-cycle processor, Verilog RTL, memory-mapped I/O,
+SPI Mode 0, cycle-level verification.
 
 ## Results at a glance
 
@@ -47,6 +58,7 @@ before assessment.
 
 ## Contents
 
+- [Abstract](#abstract)
 1. [Introduction and objectives](#1-introduction-and-objectives)
 2. [Team and task delegation](#2-team-and-task-delegation)
 3. [Implementation schedule](#3-implementation-schedule)
@@ -69,12 +81,18 @@ before assessment.
 
 ## 1. Introduction and objectives
 
-A processor is more than an ALU that produces the right answer. Its control
-signals, state updates, memory behavior, I/O handshakes, and instruction
-retirement must agree from cycle to cycle. This project therefore combines
-the RTL implementation with a layered verification flow: module-level
-testbenches, whole-program execution, retirement-trace comparison, lint, and
-waveform inspection.
+A useful way to understand this design is to follow a byte from software to
+hardware and back. The CPU executes `OUT 0x52, R0` with `R0 = 0xA6`; the I/O
+bus selects the SPI peripheral; the master shifts the byte onto MOSI while
+sampling a simulated `0x5A` response on MISO; software polls status and reads
+the result from `0x53`. Each stage depends on the baseline PC, decoder,
+register file, control FSM, and I/O ready handshake working together.
+
+The addition example in Section 9 introduces the core datapath and its
+fetch/execute cycle. The SPI exchange in Section 6 extends that processor-
+to-I/O story to serial pins. Figures are referenced where their signals and
+blocks are discussed; captions distinguish implemented hardware, conceptual
+timing, and captured simulation evidence.
 
 The course specification defines the instruction set and frozen module
 interfaces. The implementation uses an eight-bit datapath and a multi-cycle
@@ -96,21 +114,21 @@ adding new processor opcodes.
 
 ### System block diagram
 
-Figure 1 shows the processor architecture diagram used in the live dashboard.
-It follows the baseline fetch path, datapath, write-back path, control FSM,
-and I/O boundary; it is a view of the implemented RTL hierarchy, not a
-synthesized netlist.
+Figure 1 maps the baseline hardware path: the PC addresses instruction
+memory; the decoder exposes instruction fields; the register file supplies
+operands; the ALU and flags support computation and branches; and the
+write-back path updates architectural state. Data RAM and the I/O bus are
+separate paths. Figures 4a and 4b introduce the SPI protocol and then expand
+the optional SPI peripheral connected to that I/O bus. This is a functional
+architecture view, not a synthesized netlist.
 
 ![DSD-8 processor architecture showing the CPU datapath, I/O bus, board I/O, and SPI master](report/images/dashboard-architecture.png)
 
-*Figure 1 — Dashboard architecture diagram of DSD-8 and its memory-mapped
-I/O. The program counter addresses the instruction ROM; the decoder selects
-register operands; and the register file, ALU, data memory, flags, and
-controller form the baseline datapath. The I/O bus routes requests to board
-I/O and the optional SPI master. Solid blue arrows show data/address flow,
-dashed purple arrows show control, and teal arrows show I/O routing. The
-data-memory address and store data come directly from register-file read
-ports, not from the ALU.*
+*Figure 1 — DSD-8 baseline architecture and memory-mapped I/O. Solid blue
+arrows show instruction/data/address flow, dashed purple arrows show
+control, and teal arrows show I/O routing. The data-memory address and store
+data come directly from register-file read ports, not from the ALU. Figure 4b
+shows the SPI block behind the I/O-bus boundary in this overview.*
 
 ## 2. Team and task delegation
 
@@ -383,7 +401,50 @@ waits without retiring the instruction.
 `spi_sclk`, and active-low `spi_cs_n`. The baseline `dsd8_top` sets
 `SPI_ENABLE=0`, keeps its original ports, and leaves SPI inactive.
 
-### 6.2 SPI register map
+### 6.2 SPI hardware and signal flow
+
+Figure 4a introduces the conventional Mode 0 master/slave roles: the master
+generates SCLK and active-low chip select, sends MOSI, and receives MISO.
+Figure 4b then maps those roles to this repository's implementation. Follow
+its blue request path from the CPU through the I/O bus to the SPI registers:
+the port address selects a register, and `io_wdata` carries the transmit
+byte. The divider and transfer controller schedule SCLK edges; the TX
+shifter presents bits on MOSI, and the RX shifter samples MISO on rising
+edges. Status and received data return over the bus. `io_ready` prevents a
+new divider or transmit write from being accepted during an active frame.
+
+The supplied Figure 4a is a general teaching illustration, not a schematic
+of this project's RTL. DSD-8 implements the SPI master; the dashboard test
+bench models the slave response by driving MISO with a configured byte. It
+does not implement the separate slave-side FSM and shift registers shown
+on the right of that conceptual diagram.
+
+In the worked exchange, software writes `0xA6` to `0x52`. The master sends
+`1 0 1 0 0 1 1 0` on MOSI, most-significant bit first. At the same time, the
+simulated slave supplies `0 1 0 1 1 0 1 0` on MISO, forming `0x5A`.
+Software polls status at `0x51` until `RX-valid` is set, then reads `0x53`.
+This is a full CPU-to-peripheral transaction, not just a waveform applied
+directly to the SPI module.
+
+![Generic SPI Mode 0 master/slave architecture reference](report/images/SPI.jpeg)
+
+*Figure 4a — General SPI Mode 0 teaching diagram. It illustrates the
+master/slave signal directions, full-duplex data exchange, and the rule that
+the receiver samples on rising SCLK edges while the transmitter changes data
+on falling edges. Its slave-side hardware is conceptual and is not part of
+the DSD-8 RTL; see Figure 4b for the implemented boundary.*
+
+![DSD-8 SPI master hardware blocks and CPU-to-pin-to-CPU signal flow](report/images/spi-master-block.svg)
+
+*Figure 4b — Implemented DSD-8 SPI master path and functional blocks. The
+CPU accesses ports `0x50`–`0x53` through the I/O bus; status/read data and
+the ready handshake return to the CPU. The divider controls half-period
+timing, the transfer controller counts eight bits, and separate TX/RX
+shifters connect the CPU byte to MOSI/MISO. SCLK and active-low `CS_n` frame
+the exchange. The MISO response is supplied by the simulation slave model,
+not an external device or a second RTL slave.*
+
+### 6.3 SPI register map
 
 | Port | Access | Meaning |
 | --- | --- | --- |
@@ -394,13 +455,26 @@ waits without retiring the instruction.
 
 ![SPI memory-mapped register and status bit layout](report/images/spi-register-map.svg)
 
-*Figure 4 — SPI register map. In status port `0x51`, bit 0 is `busy`, bit 1
+*Figure 5 — SPI register map. In status port `0x51`, bit 0 is `busy`, bit 1
 is `RX-valid`, and bits 7:2 read as zero. Port `0x52` is a transmit byte, not
 a clock-frequency setting. The clock setting is divider `D` at `0x50`;
 `fSCLK = fCPU / [2 × (D + 1)]`. Thus `D=0` gives `fCPU/2` and `D=3` gives
 `fCPU/8`; these are ratios, not measured physical frequencies.*
 
-### 6.3 Pin timing and software protocol
+### 6.4 SPI standard, operating assumptions, and software protocol
+
+The serial framing follows SPI Mode 0 (CPOL = 0, CPHA = 0): SCLK idles low,
+the receiving side samples on rising edges, and the transmitting side
+changes data on falling edges. The implementation is a single-master,
+single-slave, eight-bit, MSB-first transfer. MOSI and MISO operate
+simultaneously, so each byte sent also clocks in one byte.
+
+The design intentionally keeps the peripheral small. It has one receive
+byte, not a FIFO; no interrupt or queued-frame mechanism; and one chip-select
+output. Software polls `RX-valid` and consumes the byte before starting
+another transfer. Starting a new frame clears `RX-valid`, so an unread reply
+is discarded. These are implementation assumptions and limits, not features
+of the SPI standard itself.
 
 - **Mode 0:** SCLK idles low and MISO is sampled on rising SCLK edges.
 - **MSB first:** the most-significant bit is transmitted first.
@@ -411,7 +485,9 @@ a clock-frequency setting. The clock setting is divider `D` at `0x50`;
 - **Single-byte receive storage:** this is not a FIFO. Software must consume
   the received byte before starting another frame; a later TX start clears
   `RX-valid` and discards an unread byte. A TX or divider write waits only
-  while the current frame is busy.
+  while the current frame is busy. Status reads remain possible while busy,
+  and reading `0x53` before RX-valid returns zero. This avoids making the CPU
+  wait for software to perform an operation it cannot yet execute.
 
 The transaction is: optionally write the divider, write a TX byte, poll
 status bit 1 until `RX-valid` is set, then read the byte from `0x53`. SPI is
@@ -428,13 +504,13 @@ and the final falling edge, the master releases `CS_n`, clears `busy`,
 copies the received byte to the RX data register and sets `RX-valid`. Reading
 `0x53` returns the byte and clears the valid flag.
 
-Figure 5 shows a Mode 0 example with transmitted `0xA6` and simulated
+Figure 6 shows a Mode 0 example with transmitted `0xA6` and simulated
 received `0x5A`. It is a protocol timing illustration; the dashboard's
 separate captured waveform is evidence from a particular RTL simulation run.
 
 ![SPI Mode 0 bit timing, MSB first, with TX 0xA6 and RX 0x5A](report/images/spi-mode0-timing.svg)
 
-*Figure 5 — One conceptual SPI Mode 0 frame. The master holds `CS_n` low
+*Figure 6 — One conceptual SPI Mode 0 frame. The master holds `CS_n` low
 across eight bits, presents MOSI before each rising edge, samples MISO on
 each rising edge, and updates MOSI on falling edges. The values shown are
 the demonstration bytes, not a physical-device capture.*
@@ -443,7 +519,7 @@ For divider `0`, the frame occupies about 16 processor clocks at the pins.
 For divider `3`, it occupies about 64 processor clocks. CPU instructions
 used to poll the status register add software overhead.
 
-### 6.4 Assembly example: one-byte exchange
+### 6.5 Assembly example: one-byte exchange
 
 ```asm
 ; Send 0xA6, wait for the simulated/connected slave, then read its reply.
@@ -461,7 +537,7 @@ In the dashboard, the simulated slave response is configurable. This
 demonstrates the CPU-to-bus-to-peripheral transaction and the serial pin
 timing in RTL simulation. It does not replace testing with a physical slave.
 
-### 6.5 SPI demonstrations
+### 6.6 SPI demonstrations
 
 Six assembly examples are included:
 
@@ -598,7 +674,7 @@ HLT
 
 The dashboard capture of this program recorded 10 processor cycles and five
 retired instructions. The cycle count is an RTL simulation result, not a
-measured board frequency or performance benchmark. Figure 6 expands the
+measured board frequency or performance benchmark. Figure 7 expands the
 first three instructions over their six clock periods. Each column describes
 signals during one period before its ending rising edge; write-enable and
 `retire` are active only in the `EXECUTE` columns. The state update occurs
@@ -607,7 +683,7 @@ shows the advanced PC and the new register value.
 
 ![Cycle-level timing of two LDI instructions followed by ADD](report/images/instruction-cycle-timing.svg)
 
-*Figure 6 — Clock-by-clock execution of `LDI R0,7`, `LDI R1,5`, and
+*Figure 7 — Clock-by-clock execution of `LDI R0,7`, `LDI R1,5`, and
 `ADD R2,R0,R1`. Fetch periods hold the PC and do not retire; execute periods
 write the destination and pulse retirement once. On the final execute edge,
 the ALU result `0x0C` is written to `R2`, the `{Z,N,C,V}` flags become
@@ -635,7 +711,7 @@ from other designs do not apply.
 
 ![Multi-cycle timing diagram showing the CPU holding an I/O request until ready](report/images/io-wait-timing.svg)
 
-*Figure 7 — While `io_ready=0`, the FSM remains in `EXECUTE` and the current
+*Figure 8 — While `io_ready=0`, the FSM remains in `EXECUTE` and the current
 instruction/request are held. In the illustrated `OUT` at PC `0x03`, four
 execute periods are shown: the first three have `io_ready=0` and no
 retirement; the fourth has `io_ready=1` and commits once. The following
@@ -748,23 +824,33 @@ power, or device-specific synthesis result is claimed in this project README.
 
 ## 15. Key takeaways and lessons learned
 
-- **Interfaces matter:** frozen ports make parallel module work possible, but
-  every block must agree on signal direction, timing, reset, and meaning.
-- **A compile is not proof:** a test can compile and still produce an empty
-  trace or fail to exercise its intended case.
-- **Layered verification is practical:** unit tests localize leaf-module
-  errors; full retirement traces reveal integration errors across PC,
-  control, writeback, memory, and I/O.
-- **Handshake timing is behavior:** holding a request until ready and
-  retiring exactly once are part of correctness, not implementation details.
-- **Waveforms need context:** the SPI clock and data lines are most useful
-  when viewed alongside the transmitted/received bytes and frame boundaries.
-- **State limitations honestly:** simulation cannot establish official-suite
-  equivalence, FPGA timing, or physical peripheral compatibility.
+The `0xA6`/`0x5A` exchange connects the main lessons from this activity.
+Software must encode the intended operation, the decoder and control unit
+must preserve its meaning, the I/O bus must route it to the correct
+peripheral, and the SPI controller must maintain pin timing while the CPU
+waits. The returned byte is useful only if the status, readback, and
+retirement trace agree.
 
-For the assessed team reflection, each member should add a personal
-contribution, one debugging challenge, and one lesson learned. This README
-does not guess at individual experiences.
+The test work also changed how we interpret a successful build. A testbench
+can compile without producing the expected trace, so the input image,
+retirement events, and final state must all be inspected. Likewise, the
+`io_ready` signal is part of the processor's behavior: holding a request
+stable and retiring once prevents the CPU and peripheral from disagreeing
+about whether a transfer completed.
+
+The design's limits are equally instructive. A one-byte receive register
+requires software polling and careful consumption; a simulation pass cannot
+prove board timing or compatibility with a physical slave; and generic
+Yosys cell totals cannot predict FPGA utilization. These limits suggest
+concrete follow-up work: add a FIFO or interrupt only with defined
+backpressure behavior, select an FPGA target before making resource claims,
+and verify the electrical interface with hardware.
+
+Each member should add a short first-person reflection before submission:
+what part they personally implemented, one specific issue they debugged,
+and how that experience changed their understanding of the processor.
+These individual experiences are intentionally left for the members to
+write in their own words.
 
 ## 16. Dashboard, screenshots and demonstrations
 
@@ -778,49 +864,49 @@ include an assembly editor, run status, cycle and retirement counts, register
 and flag state, instruction trace, instruction/data memory information, SPI
 frame observation, and a VCD-derived waveform viewer.
 
-Figures 8–11 document the dashboard, the addition-program execution and its
-final state, and the captured SPI transfer. Read them alongside Figures 4–7:
+Figures 9–12 document the dashboard, the addition-program execution and its
+final state, and the captured SPI transfer. Read them alongside Figures 5–8:
 the earlier timing diagrams explain the cycle and protocol behavior that
 these run screenshots illustrate.
 
-### Figure 8 — Dashboard
+### Figure 9 — Dashboard
 
 ![DSD-8 Processor dashboard landing page](report/images/dashboard-home.png)
 
-*Figure 8 — Dashboard landing page and navigation to the architecture,
+*Figure 9 — Dashboard landing page and navigation to the architecture,
 workbench, execution, waveforms, memory, SPI, and verification sections.
 This is the entry point to the local RTL-backed demonstration described in
 Section 16.*
 
-### Figure 9 — Assembly workbench
+### Figure 10 — Assembly workbench
 
 ![Assembly workbench running the addition example in the Verilog RTL](report/images/program-workbench.png)
 
-*Figure 9 — The workbench running the add-and-display program through the
+*Figure 10 — The workbench running the add-and-display program through the
 Icarus Verilog RTL simulation path; it is not a JavaScript-only CPU model.*
 
-### Figure 10 — Final state and cycle trace
+### Figure 11 — Final state and cycle trace
 
 | Final register state | Cycle-by-cycle instruction trace |
 | --- | --- |
 | <img src="report/images/processor-state-final.png" width="460" alt="Final register values for the addition example: R0 equals 7, R1 equals 5, and R2 equals 12"> | <img src="report/images/instruction-trace-final.png" width="460" alt="RTL instruction trace showing fetch and execute cycles for the addition program"> |
 
-*Figure 10 — Left: final state after the addition example
+*Figure 11 — Left: final state after the addition example
 (`R0=0x07`, `R1=0x05`, `R2=0x0C`). Right: captured fetch/execute timeline and
 retirement events. The numerical cycle-by-cycle explanation appears in
 Section 9.*
 
-### Figure 11 — SPI exchange and pin waveform
+### Figure 12 — SPI exchange and pin waveform
 
 | SPI frame observer | SPI pin waveform |
 | --- | --- |
 | <img src="report/images/spi-exchange.png" width="460" alt="SPI observer showing transmit byte A6, simulated receive byte 5A, and an eight-bit frame"> | <img src="report/images/spi-waveform-labeled.png" width="460" alt="Waveforms with labels for Clock, MOSI, MISO, SCLK, and active-low chip select"> |
 
-*Figure 11 — Freshly captured RTL demonstration: the simulated slave returns
+*Figure 12 — Freshly captured RTL demonstration: the simulated slave returns
 `0x5A` while the processor sends `0xA6`; the frame contains eight bits and
 releases chip select at completion. These captures show the current dashboard
 after local RTL runs; they are run evidence, not a physical-device capture.
-Figure 5 is the protocol timing explanation; this figure is the captured run.*
+Figure 6 is the protocol timing explanation; this figure is the captured run.*
 
 The image files are in [`report/images/`](report/images/). The full
 [HTML project report](report/report.html) includes further diagrams,
