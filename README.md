@@ -784,10 +784,15 @@ carry/overflow bits with the arithmetic operation that produced them.*
 
 ![GTKWave capture for the equal-branch example](report/images/gtkwave-equal-branch.png)
 
-*Figure W3 — Equal-branch example. The PC and FSM lanes show the branch
-decision: equal operands produce a taken `BEQ` path, while the `Retire`
-lane marks the instruction commit. Read the GTKWave cursor and lane values
-together to correlate the branch decision with the processor state.*
+*Figure W3 — Equal-branch example. Begin at the `clk` lane and read
+left-to-right: `imem_addr` identifies which instruction is active,
+`imem_data` identifies the fetched instruction encoding, and `state`
+alternates through fetch/execute activity. `Retire` identifies commit
+events. For this program, `CMP R0,R1` creates an equal (Z=1) result;
+the subsequent taken `BEQ` should change the following instruction address
+to the `MATCH` target instead of executing the fall-through `0xEE` load.
+Correlate `imem_addr`, instruction data, FSM state, and retirement lanes:
+the branch is not necessarily a separately labeled waveform lane.*
 
 #### W4 — Memory store/load
 
@@ -814,15 +819,6 @@ lanes connect the CPU request to the serial frame.*
 uses divider `0`; the second uses divider `3`, producing a longer SCLK
 half-period. The CPU/I/O lanes show the software writes that select each
 divider and launch each transfer.*
-
-#### W7 — Addition detail view
-
-![GTKWave detailed addition view](report/images/gtkwave-addition-detail.png)
-
-*Figure W7 — Addition detail view. The cursor and signal-value display make
-the selected cycle explicit. Read this view together with Figure W1 to
-inspect the PC, FSM state, retirement, register write, and data-path values
-at one specific clock period.*
 
 ## 10. Reported bugs and resolutions
 

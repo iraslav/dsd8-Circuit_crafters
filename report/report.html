@@ -546,7 +546,7 @@ HLT</pre>
           </figure>
           <figure class="evidence-shot">
             <a href="images/gtkwave-equal-branch.png" target="_blank" rel="noopener"><img src="images/gtkwave-equal-branch.png" alt="Real GTKWave capture of the equal-branch example" loading="lazy"></a>
-            <figcaption><strong>Figure W3 — Equal branch.</strong> This GTKWave capture shows PC/FSM control flow for the equal-branch example. Correlate the branch decision with the cursor position and <code>Retire</code> lane to identify when the taken <code>BEQ</code> path commits.</figcaption>
+            <figcaption><strong>Figure W3 — Equal branch.</strong> Read <code>clk</code> and the GTKWave cursor from left to right. <code>imem_addr</code> identifies the active instruction, <code>imem_data</code> identifies its encoding, <code>state</code> shows fetch/execute activity, and <code>retire</code> marks committed instructions. In <code>branch_equal.asm</code>, <code>CMP R0,R1</code> makes Z equal 1; the following taken <code>BEQ</code> should target <code>MATCH</code> rather than execute the fall-through load. The branch is inferred from the address/data/state/retirement lanes because this capture may not have a separate <code>BEQ</code> label lane.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/gtkwave-memory-store-load.png" target="_blank" rel="noopener"><img src="images/gtkwave-memory-store-load.png" alt="Real GTKWave capture of memory store/load" loading="lazy"></a>
@@ -559,10 +559,6 @@ HLT</pre>
           <figure class="evidence-shot">
             <a href="images/gtkwave-spi-clock-change.png" target="_blank" rel="noopener"><img src="images/gtkwave-spi-clock-change.png" alt="Real GTKWave capture of SPI clock change" loading="lazy"></a>
             <figcaption><strong>Figure W6 — SPI clock change.</strong> Two frames use different divider settings. The first has a shorter SCLK half-period and the second has a longer one; the I/O write lanes show the software selecting each divider and starting the frame.</figcaption>
-          </figure>
-          <figure class="evidence-shot">
-            <a href="images/gtkwave-addition-detail.png" target="_blank" rel="noopener"><img src="images/gtkwave-addition-detail.png" alt="Real GTKWave detailed addition view" loading="lazy"></a>
-            <figcaption><strong>Figure W7 — Addition detail view.</strong> The cursor and signal-value display make one selected cycle explicit. Read this view together with Figure W1 to inspect PC, FSM state, retirement, register write, and data-path values at the same clock period.</figcaption>
           </figure>
         </div>
       </section>
