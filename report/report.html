@@ -12,7 +12,7 @@
       --muted: #526170;
       --line: #d7e0e8;
       --paper: #fff;
-      --wash: #f3f7fa;
+      --wash: #f5f8fb;
       --blue: #1768b2;
       --blue-dark: #123d63;
       --teal: #087e78;
@@ -24,14 +24,18 @@
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 108px; }
-    body { background: #eaf0f4; color: var(--ink); font: 15px/1.65 var(--sans); margin: 0; }
+    body { background: radial-gradient(circle at 10% 5%, rgba(23,104,178,.08), transparent 22%), radial-gradient(circle at 90% 20%, rgba(8,126,120,.07), transparent 20%), #eaf0f4; color: var(--ink); font: 15px/1.65 var(--sans); margin: 0; }
     .reading-progress { background: var(--blue); height: 3px; left: 0; position: fixed; top: 0; transform: scaleX(0); transform-origin: left; transition: transform .12s linear; width: 100%; z-index: 50; }
     a { color: var(--blue); }
-    .masthead { animation: masthead-in .7s ease-out both; background: radial-gradient(ellipse at 86% 12%, rgba(86, 155, 213, .24), transparent 34%), #102b43; color: #fff; padding: 38px max(24px, calc((100% - 1180px) / 2)) 34px; }
+    .masthead { animation: masthead-in .7s ease-out both; background: radial-gradient(circle at 86% 18%, rgba(86, 155, 213, .28), transparent 28%), linear-gradient(120deg, #0d2639 0%, #123f63 58%, #087e78 145%); color: #fff; overflow: hidden; padding: 42px max(24px, calc((100% - 1180px) / 2)) 38px; position: relative; }
+    .masthead::before { background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent); content: ""; height: 1px; left: 0; position: absolute; right: 0; top: 0; }
+    .masthead::after { border: 1px solid rgba(255,255,255,.12); border-radius: 50%; content: ""; height: 260px; position: absolute; right: -80px; top: -150px; width: 260px; }
     .masthead .kicker { color: #a9d1f6; font: 700 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
     h1 { font-size: clamp(32px, 5vw, 52px); letter-spacing: -.04em; line-height: 1.08; margin: 10px 0; }
-    .masthead p { color: #d5e4ef; margin: 8px 0 0; max-width: 820px; }
-    .masthead .meta { color: #a9d1f6; font-size: 13px; margin-top: 20px; }
+    .masthead p { color: #d5e4ef; margin: 8px 0 0; max-width: 820px; position: relative; z-index: 1; }
+    .masthead .meta { color: #b9daf3; font-size: 13px; margin-top: 20px; position: relative; z-index: 1; }
+    .hero-flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; position: relative; z-index: 1; }
+    .hero-flow span { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18); border-radius: 99px; color: #edf7ff; font: 700 10px var(--mono); letter-spacing: .04em; padding: 6px 10px; }
     .layout { display: block; margin: 0 auto; max-width: 1220px; padding: 0 22px; }
     aside { align-items: center; backdrop-filter: blur(14px); background: rgba(255, 255, 255, .96); border: 1px solid var(--line); border-radius: 0 0 12px 12px; box-shadow: 0 8px 26px rgba(18, 49, 73, .1); display: flex; gap: 18px; margin: 0 0 25px; padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
     aside strong { color: var(--blue-dark); flex: 0 0 auto; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
@@ -40,11 +44,28 @@
     aside a:hover, aside a:focus-visible { background: #edf5fd; border-color: #d3e4f2; color: var(--blue-dark); transform: translateY(-1px); }
     aside a[aria-current="location"] { background: #eaf3fb; border-color: #cfe1f2; color: var(--blue-dark); font-weight: 700; }
     main { margin: 0 auto; max-width: 1000px; min-width: 0; }
-    section { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(26, 54, 75, .045); margin: 0 0 20px; padding: clamp(20px, 4vw, 34px); transition: box-shadow .25s, transform .25s; }
-    section:hover { box-shadow: 0 12px 34px rgba(26, 54, 75, .075); }
+    section { background: rgba(255,255,255,.97); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 9px 30px rgba(26, 54, 75, .05); margin: 0 0 22px; padding: clamp(20px, 4vw, 34px); transition: box-shadow .25s, transform .25s, border-color .25s; }
+    section:hover { border-color: #cbd9e4; box-shadow: 0 14px 38px rgba(26, 54, 75, .085); }
     .reveal { opacity: 0; transform: translateY(18px); transition: opacity .65s ease, transform .65s cubic-bezier(.2,.7,.25,1); }
     .reveal.is-visible { opacity: 1; transform: translateY(0); }
+    .reveal.is-visible .card,
+    .reveal.is-visible .callout,
+    .reveal.is-visible .metric,
+    .reveal.is-visible .reading-path > div,
+    .reveal.is-visible .synth-flow > div { animation: item-in .55s cubic-bezier(.2,.7,.25,1) both; }
+    .reveal.is-visible .card:nth-child(2),
+    .reveal.is-visible .metric:nth-child(2),
+    .reveal.is-visible .reading-path > div:nth-child(2),
+    .reveal.is-visible .synth-flow > div:nth-child(2) { animation-delay: .08s; }
+    .reveal.is-visible .card:nth-child(3),
+    .reveal.is-visible .metric:nth-child(3),
+    .reveal.is-visible .reading-path > div:nth-child(3),
+    .reveal.is-visible .synth-flow > div:nth-child(3) { animation-delay: .16s; }
+    .reveal.is-visible .card:nth-child(4),
+    .reveal.is-visible .reading-path > div:nth-child(4),
+    .reveal.is-visible .synth-flow > div:nth-child(4) { animation-delay: .24s; }
     @keyframes masthead-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes item-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes soft-pulse { 50% { box-shadow: 0 0 0 7px rgba(36, 132, 90, 0); } }
     section > :last-child { margin-bottom: 0; }
     h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.025em; line-height: 1.2; margin: 0 0 15px; }
@@ -53,6 +74,11 @@
     p { margin: 0 0 12px; }
     .section-no { color: var(--blue); display: block; font: 700 10px var(--mono); letter-spacing: .13em; margin-bottom: 6px; text-transform: uppercase; }
     .lede { color: #35495a; font-size: 17px; }
+    .reading-path { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0 20px; }
+    .reading-path > div { background: linear-gradient(145deg, #f7fbff, #edf5fb); border: 1px solid #d5e3ee; border-radius: 10px; padding: 13px; }
+    .reading-path span { background: var(--blue); border-radius: 50%; color: white; display: inline-grid; font: 700 10px var(--mono); height: 24px; margin-bottom: 8px; place-items: center; width: 24px; }
+    .reading-path strong { display: block; font-size: 13px; }
+    .reading-path small { display: block; line-height: 1.45; margin-top: 3px; }
     .small, small { color: var(--muted); font-size: 12px; }
     .callout { background: #eff7ff; border-left: 4px solid var(--blue); border-radius: 4px; color: #28445d; margin: 15px 0; padding: 12px 15px; }
     .callout.warning { background: #fff8e9; border-color: #c28a1a; color: #634b1d; }
@@ -65,7 +91,7 @@
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .card { background: var(--wash); border: 1px solid var(--line); border-radius: 7px; padding: 14px; }
+    .card { background: linear-gradient(145deg, #f8fafc, #f2f7fa); border: 1px solid var(--line); border-radius: 9px; padding: 15px; }
     .card p:last-child { margin-bottom: 0; }
     .team-photo { aspect-ratio: 4 / 5; background: white; border-radius: 6px; display: block; object-fit: cover; width: 100%; }
     .team-card h4 { margin-top: 12px; }
@@ -99,6 +125,14 @@
     .timeline-wrap { overflow-x: auto; }
     .timeline-figure { margin: 14px 0; }
     .timeline-figure figcaption { color: var(--muted); font-size: 12px; padding: 7px 8px 2px; }
+    .metric-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 18px; }
+    .metric { background: linear-gradient(145deg, #ffffff, #edf5fb); border: 1px solid #cddde9; border-radius: 10px; padding: 15px; }
+    .metric strong { color: var(--blue-dark); display: block; font: 700 26px var(--mono); line-height: 1.2; }
+    .metric span { color: var(--muted); display: block; font-size: 11px; margin-top: 4px; }
+    .synth-flow { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 18px; }
+    .synth-flow > div { background: #f5f9fc; border: 1px solid var(--line); border-radius: 9px; padding: 12px; position: relative; }
+    .synth-flow strong { color: var(--blue-dark); display: block; font-size: 12px; }
+    .synth-flow span { color: var(--muted); display: block; font-size: 11px; line-height: 1.45; margin-top: 3px; }
     #synthesis code { overflow-wrap: anywhere; }
     .role { border-top: 3px solid #4d83b4; }
     .role.b { border-color: #258f87; }
@@ -115,9 +149,12 @@
       aside nav { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; width: 100%; }
       aside a { flex: 0 0 auto; }
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .reading-path, .synth-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 580px) {
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .reading-path, .synth-flow, .metric-grid { grid-template-columns: 1fr; }
       .evidence-grid { grid-template-columns: 1fr; }
       .masthead { padding-bottom: 26px; padding-top: 28px; }
       .layout { padding: 0 12px; }
@@ -150,6 +187,12 @@
     <h1>DSD-8 Processor<br>Implementation &amp; Verification Report</h1>
     <p>A report on the eight-bit multi-cycle processor, its memory-mapped SPI master extension, the development process, and the evidence collected from local RTL simulation.</p>
     <div class="meta">Team: Ali Hyder Khan · Khan Muhammad · Mohsin Ali Raza</div>
+    <div class="hero-flow" aria-label="Report story">
+      <span>01 · Baseline processor</span>
+      <span>02 · SPI add-on</span>
+      <span>03 · RTL verification</span>
+      <span>04 · Evidence &amp; limits</span>
+    </div>
   </header>
 
   <div class="layout">
@@ -166,6 +209,7 @@
         <a href="#isa">ISA cheat sheet</a>
         <a href="#timer">Timer peripheral</a>
         <a href="#design">System design &amp; timing</a>
+        <a href="#waveforms">GTKWave evidence</a>
         <a href="#spi">SPI extension</a>
         <a href="#visual-evidence">Figures &amp; screenshots</a>
         <a href="#development">Development</a>
@@ -183,6 +227,12 @@
         <span class="section-no">01 · Introduction</span>
         <h2>Project overview</h2>
         <p class="lede">The DSD-8 is a small Harvard-style, eight-bit processor implemented in Verilog. The project translates a frozen instruction-set and module-interface specification into a working datapath, control FSM, memories, I/O system, and verification environment.</p>
+        <div class="reading-path" aria-label="How to read this report">
+          <div><span>1</span><strong>Understand the baseline</strong><small>Architecture, ISA, and one instruction's clock-level behavior.</small></div>
+          <div><span>2</span><strong>Follow the SPI example</strong><small>From CPU `OUT` through the I/O bus, pins, and `IN` readback.</small></div>
+          <div><span>3</span><strong>Check the evidence</strong><small>Testbench scope, synthesis limits, captures, and observed results.</small></div>
+          <div><span>4</span><strong>Read the limitations</strong><small>Simulation-only evidence and remaining hardware/official-suite work.</small></div>
+        </div>
         <p>The implementation includes an assembler and reference simulator, self-checking RTL unit benches, a 45-program locally authored conformance suite, and a browser dashboard that compiles and runs the actual RTL through Icarus Verilog. A required memory-mapped SPI master is integrated in a separate wrapper so the baseline top-level interface remains intact.</p>
         <div class="badges">
           <span class="badge pass">13 / 13 discovered local bench files pass</span>
@@ -282,8 +332,19 @@
         <span class="section-no">04.1 · RTL synthesis results</span>
         <h2>Yosys generic synthesis of both processor tops</h2>
         <div class="callout"><strong>Status: completed with YoWASP Yosys 0.71.</strong> Both the baseline hierarchy and the SPI-enabled hierarchy passed hierarchy checking and the generic <code>synth -noabc</code> flow. Counts below are generic cells, not FPGA resources.</div>
+        <p><strong>What Yosys is:</strong> Yosys is an open-source RTL synthesis tool. It reads Verilog, elaborates the selected hierarchy, converts RTL behavior into generic logic, applies optimization, and reports a structural cell count. This is useful for checking that the RTL synthesizes and for comparing two configurations; it is not by itself an FPGA place-and-route or timing report.</p>
+        <figure class="diagram">
+          <img src="images/yosys-synthesis-flow.svg" alt="Yosys synthesis flow: read Verilog, check hierarchy, synthesize without ABC, and report generic cells" loading="lazy">
+          <figcaption><strong>Figure S1 — Yosys generic synthesis flow.</strong> The selected Verilog hierarchy is read and checked, <code>synth -noabc</code> lowers and optimizes the RTL, and <code>stat</code> reports generic cells. The 5,868/6,149 values compare configurations; they are not FPGA LUT counts or timing evidence.</figcaption>
+        </figure>
         <p>The timer is part of <code>rtl/dsd8_system.v</code>, so synthesizing <code>dsd8_top</code> includes its eight-bit count/control logic with the baseline processor, memories, bus and display path. The second top, <code>dsd8_spi_top</code>, includes the same integrated timer and adds <code>spi_master</code>. The behavioral reference model in <code>sim/peripherals.v</code> is simulation-only and is not the synthesized timer.</p>
         <h3>Flow and reproducibility</h3>
+        <div class="synth-flow" aria-label="Yosys synthesis flow">
+          <div><strong>1 · Read RTL</strong><span>Load every Verilog source with deferred elaboration.</span></div>
+          <div><strong>2 · Check hierarchy</strong><span>Resolve the selected top and connected modules.</span></div>
+          <div><strong>3 · Synthesize</strong><span>Lower processes, optimize logic, and map memories generically.</span></div>
+          <div><strong>4 · Report statistics</strong><span>Compare generic cells for baseline and SPI-enabled tops.</span></div>
+        </div>
         <ol>
           <li>Read all Verilog files under <code>rtl</code> with deferred elaboration and run <code>hierarchy -check</code> for the selected top.</li>
           <li>Provide the default <code>program.hex</code> image for the instruction ROM. For this run, <code>build\conformance\smoke_branches.hex</code> was temporarily copied to that path and removed afterward.</li>
@@ -295,6 +356,11 @@ hierarchy -check -top dsd8_top
 synth -top dsd8_top -noabc
 stat -top dsd8_top</pre>
         <p>For the SPI run, substitute <code>dsd8_spi_top</code> in the final three commands. Run from the repository root with the temporary image in place; remove the copied image after synthesis.</p>
+        <div class="metric-grid" aria-label="Yosys generic cell comparison">
+          <div class="metric"><strong>5,868</strong><span>Generic cells · <code>dsd8_top</code></span></div>
+          <div class="metric"><strong>6,149</strong><span>Generic cells · <code>dsd8_spi_top</code></span></div>
+          <div class="metric"><strong>+281</strong><span>Additional generic cells in the SPI-enabled hierarchy</span></div>
+        </div>
         <table>
           <thead><tr><th>Selected top</th><th>Generic cells (hierarchy total)</th><th>What the hierarchy contains</th></tr></thead>
           <tbody>
@@ -462,6 +528,43 @@ HLT</pre>
           <figcaption><strong>Figure 6 — Delayed I/O completion.</strong> For the illustrated `OUT` at PC `0x03`, the request is held across three unready execute periods and is accepted in the fourth. There is no retirement during the wait; when ready is high, the instruction retires once and the next fetch uses PC `0x04`. Wait length depends on the peripheral.</figcaption>
         </figure>
         <p>The local `SLOW_ECHO` peripheral exists to exercise this behavior; ordinary board ports may be immediately ready. For SPI, writes to the TX/divider registers wait while a frame is active, but reads used by the polling loop can proceed. The processor does not advance to the polling instruction until the original blocking I/O write completes.</p>
+      </section>
+
+      <section id="waveforms">
+        <span class="section-no">09.1 · GTKWave / VCD evidence</span>
+        <h2>Reading real processor and SPI waveforms</h2>
+        <p class="lede">A GTKWave trace is a clock-by-clock evidence view of the RTL. Read it from left to right: <code>Clock</code> marks processor periods; <code>PC</code> identifies the current instruction address; <code>FSM_state</code> shows <code>FETCH</code>, <code>EXECUTE</code>, or <code>HALT</code>; and <code>Retire</code> pulses only when an instruction commits.</p>
+        <div class="callout"><strong>How to read the examples.</strong> Use <code>PC</code> and <code>FSM_state</code> to locate the instruction, then correlate the commit edge with <code>Retire</code>. The ALU, register, memory, I/O, and SPI lanes show what changed at that edge. The images are real saved VCD/GTKWave evidence; the equal-branch image is a VCD-derived rendering because a branch-window screenshot was not in the saved set.</div>
+        <div class="evidence-grid">
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-addition.png" target="_blank" rel="noopener"><img src="images/gtkwave-addition.png" alt="Real GTKWave capture of the addition example" loading="lazy"></a>
+            <figcaption><strong>Figure W1 — Addition.</strong> Follow <code>PC</code> from 0x00 to 0x04 while <code>FSM_state</code> alternates between FETCH and EXECUTE. <code>Retire</code> pulses once per completed instruction; the ALU result lane shows 0x0C and the register-write lane shows R2 receiving that value.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-carry-overflow.png" target="_blank" rel="noopener"><img src="images/gtkwave-carry-overflow.png" alt="Real GTKWave capture of carry and overflow flag edges" loading="lazy"></a>
+            <figcaption><strong>Figure W2 — Carry and overflow.</strong> Correlate <code>ALU_A</code>, <code>ALU_B</code>, and <code>ALU_result</code> with <code>alu_flags</code>. The flag transitions occur at the same commit edge as the arithmetic operation, making carry and overflow behavior visible at clock level.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-equal-branch.png" target="_blank" rel="noopener"><img src="images/gtkwave-equal-branch.png" alt="VCD-derived equal-branch waveform" loading="lazy"></a>
+            <figcaption><strong>Figure W3 — Equal branch.</strong> This real VCD-derived trace shows PC/FSM control flow for the equal-branch example. It is explicitly distinguished from the GTKWave window captures because the branch window screenshot was not available in the saved set.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-memory-store-load.png" target="_blank" rel="noopener"><img src="images/gtkwave-memory-store-load.png" alt="Real GTKWave capture of memory store/load" loading="lazy"></a>
+            <figcaption><strong>Figure W4 — Memory store/load.</strong> <code>mem_we</code> identifies the store cycle, <code>dmem_addr</code> identifies the address, <code>dmem_wdata</code> shows the written byte, and <code>dmem_rdata</code> shows the later readback to the register file.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-spi-one-byte.png" target="_blank" rel="noopener"><img src="images/gtkwave-spi-one-byte.png" alt="Real GTKWave capture of SPI one-byte exchange" loading="lazy"></a>
+            <figcaption><strong>Figure W5 — SPI one-byte exchange.</strong> <code>CS_n</code> drops for the frame, <code>SCLK</code> provides Mode 0 clocking, MOSI carries 0xA6 most-significant bit first, and MISO supplies the configured simulated reply 0x5A.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-spi-clock-change.png" target="_blank" rel="noopener"><img src="images/gtkwave-spi-clock-change.png" alt="Real GTKWave capture of SPI clock change" loading="lazy"></a>
+            <figcaption><strong>Figure W6 — SPI clock change.</strong> Two frames use different divider settings. The first has a shorter SCLK half-period and the second has a longer one; the I/O write lanes show the software selecting each divider and starting the frame.</figcaption>
+          </figure>
+          <figure class="evidence-shot">
+            <a href="images/gtkwave-addition-detail.png" target="_blank" rel="noopener"><img src="images/gtkwave-addition-detail.png" alt="Real GTKWave detailed addition view" loading="lazy"></a>
+            <figcaption><strong>Figure W7 — Addition detail view.</strong> The cursor and signal-value display make one selected cycle explicit. Read this view together with Figure W1 to inspect PC, FSM state, retirement, register write, and data-path values at the same clock period.</figcaption>
+          </figure>
+        </div>
       </section>
 
       <section id="spi">

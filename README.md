@@ -200,7 +200,7 @@ The tests documented here were run with Icarus Verilog, not ModelSim or EDA
 Playground. Tool descriptions should not be read as claims that every listed
 tool was used.
 
-### Why these tools, and synthesis status
+### Why these tools
 
 Icarus Verilog was selected for repeatable local compile-and-simulate runs
 from scripts and testbenches. ModelSim/Questa is a capable alternative with
@@ -211,6 +211,8 @@ lint issues, but lint is not synthesis. GTKWave is useful for opening VCD
 files outside the dashboard; the dashboard is more convenient for the
 project's captured program traces and SPI examples.
 
+### Yosys RTL synthesis
+
 **Generic RTL synthesis was run with YoWASP Yosys 0.71.** The flow read the
 complete `rtl` source set with deferred elaboration, checked hierarchy, ran
 `synth -noabc`, and reported `stat` for `dsd8_top` and `dsd8_spi_top`
@@ -219,6 +221,14 @@ temporarily copied to the default `program.hex` path for `$readmemh`, then
 removed after both runs. The timer is integrated in `rtl\dsd8_system.v` and
 is present in both synthesized hierarchies; the SPI-enabled top additionally
 contains `spi_master`.
+
+**What Yosys is:** Yosys is an open-source RTL synthesis tool. It reads
+Verilog, elaborates a selected module hierarchy, converts RTL behavior into
+generic logic, applies optimizations, and reports structural cell statistics.
+The result is useful for checking synthesizability and comparing two RTL
+configurations. It does not, by itself, prove FPGA LUT use, timing closure,
+pin constraints, or physical clock frequency; those require a selected FPGA
+target and target-specific synthesis/place-and-route tools.
 
 | Yosys top | Generic cells (`stat`, hierarchy total) | Difference |
 | --- | ---: | ---: |
@@ -249,6 +259,13 @@ the temporary `program.hex` image in place; remove that temporary copy after
 the synthesis run. A generic count is useful for comparing builds, but
 device-specific mapping, timing, RAM initialization support, and board timing
 still require a selected target and target-specific tools.
+
+![Yosys generic synthesis flow and generic cell comparison](report/images/yosys-synthesis-flow.svg)
+
+*Figure S1 — Yosys generic RTL synthesis flow. The selected Verilog
+hierarchy is read and checked, `synth -noabc` lowers and optimizes the RTL,
+and `stat` reports generic cells. The 5,868/6,149 counts are structural
+comparison evidence, not FPGA LUTs or timing results.*
 
 | Tool choice | Strength for this project | Limitation / why it is not the only evidence |
 | --- | --- | --- |
@@ -733,6 +750,82 @@ execute periods are shown: the first three have `io_ready=0` and no
 retirement; the fourth has `io_ready=1` and commits once. The following
 `FETCH` uses PC `0x04`. The exact number of wait cycles depends on the
 addressed peripheral.*
+
+### 9.1 Real GTKWave waveform evidence
+
+The Icarus Verilog runs write VCD files and the dashboard creates GTKWave
+savefiles for the selected CPU/SPI signals. A GTKWave trace should be read
+from left to right: `Clock` marks processor periods; `PC` identifies the
+current instruction address; `FSM_state` shows `FETCH`, `EXECUTE`, or
+`HALT`; `Retire` pulses only when the current instruction commits. ALU,
+register, memory, and I/O lanes show the corresponding data path.
+
+The examples below are real GTKWave captures from the project. Figure W3 is
+the exception: the equal-branch window capture was not in the saved set, so
+the report uses a real VCD-derived trace from that example and labels it
+explicitly.
+
+#### W1 — Addition
+
+![GTKWave capture for the addition example](report/images/gtkwave-addition.png)
+
+*Figure W1 — Addition example. Follow `PC` from `0x00` to `0x04`, while
+`FSM_state` alternates between `FETCH` and `EXECUTE`. `Retire` pulses once
+for each completed instruction. The ALU result lane shows `0x0C`, and the
+register-write lane shows `R2` receiving that value before the LED output.*
+
+#### W2 — Carry and overflow
+
+![GTKWave capture for carry and overflow flags](report/images/gtkwave-carry-overflow.png)
+
+*Figure W2 — Carry-and-overflow example. The `ALU_A`, `ALU_B`, and
+`ALU_result` lanes show the edge-case operands and result. `alu_flags`
+changes at the same commit edge, which allows the reader to correlate the
+carry/overflow bits with the arithmetic operation that produced them.*
+
+#### W3 — Equal branch
+
+![VCD-derived equal-branch waveform](report/images/gtkwave-equal-branch.png)
+
+*Figure W3 — Equal-branch example. The PC and FSM lanes show the branch
+decision: equal operands produce a taken `BEQ` path, while the `Retire`
+lane marks the instruction commit. This is a real VCD-derived trace, not a
+hand-drawn diagram.*
+
+#### W4 — Memory store/load
+
+![GTKWave capture for memory store/load](report/images/gtkwave-memory-store-load.png)
+
+*Figure W4 — Memory store/load example. `mem_we` identifies the store
+cycle, `dmem_addr` identifies the address, and `dmem_wdata` shows the byte
+written. Later, `dmem_rdata` shows the value returned to the register file.*
+
+#### W5 — SPI one-byte exchange
+
+![GTKWave capture for SPI one-byte exchange](report/images/gtkwave-spi-one-byte.png)
+
+*Figure W5 — SPI one-byte exchange. `CS_n` drops for the frame; `SCLK`
+provides the Mode 0 clock; MOSI carries `0xA6` most-significant bit first;
+and MISO supplies the configured simulated reply `0x5A`. The I/O and status
+lanes connect the CPU request to the serial frame.*
+
+#### W6 — SPI clock change
+
+![GTKWave capture for SPI clock change](report/images/gtkwave-spi-clock-change.png)
+
+*Figure W6 — SPI clock-change example. Two frames are visible. The first
+uses divider `0`; the second uses divider `3`, producing a longer SCLK
+half-period. The CPU/I/O lanes show the software writes that select each
+divider and launch each transfer.*
+
+#### W7 — Addition detail view
+
+![GTKWave detailed addition view](report/images/gtkwave-addition-detail.png)
+
+*Figure W7 — Addition detail view. The cursor and signal-value display make
+the selected cycle explicit. Read this view together with Figure W1 to
+inspect the PC, FSM state, retirement, register write, and data-path values
+at one specific clock period.*
 
 ## 10. Reported bugs and resolutions
 

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="720" viewBox="0 0 1240 720" role="img" aria-labelledby="title desc">
+  <title id="title">Yosys generic RTL synthesis flow for DSD-8</title>
+  <desc id="desc">Verilog RTL is read, the selected hierarchy is checked, generic synthesis runs without ABC technology mapping, and statistics are reported. The baseline top has 5868 generic cells and the SPI-enabled top has 6149 generic cells.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#172b3b}
+      .title{font-size:24px;font-weight:700}
+      .step{font-size:15px;font-weight:700}
+      .body{font-size:13px}
+      .small{font-size:12px;fill:#526170}
+      .mono{font:13px Consolas,monospace}
+      .box{stroke:#476176;stroke-width:1.5}
+      .arrow{fill:none;stroke:#1768b2;stroke-width:3;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#1768b2"/>
+    </marker>
+  </defs>
+  <rect width="1240" height="720" fill="#ffffff"/>
+  <text class="title" x="40" y="48">Yosys generic RTL synthesis · DSD-8</text>
+  <text class="small" x="40" y="75">Open-source synthesis checks that the selected RTL hierarchy can be lowered to generic logic.</text>
+
+  <rect class="box" x="40" y="112" width="250" height="138" rx="12" fill="#eaf2fb"/>
+  <text class="step" x="62" y="142">1 · Read Verilog</text>
+  <text class="body" x="62" y="172">Load every <tspan class="mono">rtl/*.v</tspan> source</text>
+  <text class="body" x="62" y="196">Use deferred elaboration</text>
+  <text class="small" x="62" y="224">RTL source, not a physical board</text>
+
+  <rect class="box" x="342" y="112" width="250" height="138" rx="12" fill="#edf5f2"/>
+  <text class="step" x="364" y="142">2 · Check hierarchy</text>
+  <text class="body" x="364" y="172"><tspan class="mono">hierarchy -check</tspan></text>
+  <text class="body" x="364" y="196">Resolve the selected top</text>
+  <text class="small" x="364" y="224">Baseline or SPI-enabled wrapper</text>
+
+  <rect class="box" x="644" y="112" width="250" height="138" rx="12" fill="#fff5d8"/>
+  <text class="step" x="666" y="142">3 · Generic synthesis</text>
+  <text class="body" x="666" y="172"><tspan class="mono">synth -noabc</tspan></text>
+  <text class="body" x="666" y="196">Lower processes and optimize</text>
+  <text class="small" x="666" y="224">No ABC technology mapping</text>
+
+  <rect class="box" x="946" y="112" width="250" height="138" rx="12" fill="#eee9f7"/>
+  <text class="step" x="968" y="142">4 · Report statistics</text>
+  <text class="body" x="968" y="172"><tspan class="mono">stat -top &lt;top&gt;</tspan></text>
+  <text class="body" x="968" y="196">Report generic cell total</text>
+  <text class="small" x="968" y="224">Compare two configurations</text>
+
+  <path class="arrow" d="M290 181H342"/>
+  <path class="arrow" d="M592 181H644"/>
+  <path class="arrow" d="M894 181H946"/>
+
+  <rect class="box" x="40" y="304" width="555" height="236" rx="14" fill="#f8fafc"/>
+  <text class="step" x="64" y="338">Selected top: <tspan class="mono">dsd8_top</tspan></text>
+  <text class="mono" x="64" y="382" font-size="38px" font-weight="700" fill="#123d63">5,868</text>
+  <text class="body" x="64" y="414">generic cells · hierarchy total</text>
+  <text class="small" x="64" y="449">Includes the baseline processor, integrated timer,</text>
+  <text class="small" x="64" y="473">memories, I/O bus, display path, and generic RAM/ROM logic.</text>
+
+  <rect class="box" x="645" y="304" width="551" height="236" rx="14" fill="#f8fafc"/>
+  <text class="step" x="669" y="338">Selected top: <tspan class="mono">dsd8_spi_top</tspan></text>
+  <text class="mono" x="669" y="382" font-size="38px" font-weight="700" fill="#087e78">6,149</text>
+  <text class="body" x="669" y="414">generic cells · hierarchy total</text>
+  <text class="small" x="669" y="449">The same baseline hierarchy plus <tspan class="mono">spi_master</tspan>.</text>
+  <text class="small" x="669" y="473">Difference in this generic flow: <tspan font-weight="700">+281 cells</tspan>.</text>
+
+  <rect x="40" y="588" width="1156" height="92" rx="12" fill="#fff8e9" stroke="#c28a1a" stroke-width="1.5"/>
+  <text class="step" x="64" y="621">Evidence boundary</text>
+  <text class="body" x="64" y="650">Generic cells are not FPGA LUTs, target area, maximum frequency, or physical timing.</text>
+  <text class="small" x="64" y="674">A selected FPGA target requires technology mapping, place-and-route, timing constraints, and board measurement.</text>
+</svg>
