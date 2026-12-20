@@ -41,9 +41,9 @@ SPI Mode 0, cycle-level verification.
 
 | Check or feature | Result |
 | --- | --- |
-| RTL unit and integration testbenches | **13 / 13 passed** |
-| Local assembly conformance programs | **45 / 45 passed** |
-| Dashboard API and simulation tests | **12 / 12 passed** |
+| Discovered local RTL bench files | **13 / 13 passed** |
+| Local reference-model conformance programs | **45 / 45 passed** |
+| Dashboard unit tests | **12 / 12 passed** |
 | Verilator lint | **Clean on baseline and SPI-enabled top levels** |
 | Addition demonstration | **10 cycles · 5 retired instructions · `R2 = 0x0C`** |
 | SPI demonstration | **Mode 0 · 8-bit · MSB first · simulated reply observed** |
@@ -72,7 +72,7 @@ before assessment.
 11. [Testbench design strategy](#11-testbench-design-strategy)
 12. [Results on our testbenches](#12-results-on-our-testbenches)
 13. [Results on external testbenches](#13-results-on-external-testbenches)
-14. [Performance, CPI and bottlenecks](#14-performance-cpi-and-bottlenecks)
+14. [Performance and cycle accounting](#14-performance-and-cycle-accounting)
 15. [Key takeaways and lessons learned](#15-key-takeaways-and-lessons-learned)
 16. [Dashboard, screenshots and demonstrations](#16-dashboard-screenshots-and-demonstrations)
 17. [Getting started](#17-getting-started)
@@ -453,6 +453,22 @@ not an external device or a second RTL slave.*
 | `0x52` | Write | Write one byte to start an 8-bit full-duplex frame. |
 | `0x53` | Read | Return received byte; reading valid data clears `RX-valid`. No-valid reads return zero. |
 
+For the SPI transaction, the CPU's `IN`/`OUT` instructions move values
+through these four ports:
+
+- **`0x50` — divider input/output:** software writes `D` to set the serial
+  clock ratio. The value is read back at the same port. A divider write is
+  accepted only when the current frame is not busy.
+- **`0x51` — status input:** `IN R2, 0x51` reads an 8-bit status byte.
+  `R2[0]` is `busy`; `R2[1]` is `RX-valid`. The upper six bits read zero.
+  Software masks bit 1 with `0x02` and polls until that bit becomes one.
+- **`0x52` — transmit byte input:** `OUT 0x52, R0` writes `R0` to the TX
+  register and starts a full-duplex frame. The byte is shifted out on MOSI
+  most-significant bit first.
+- **`0x53` — received byte input:** `IN R1, 0x53` reads the completed byte
+  from MISO. A valid read clears `RX-valid`; before a completed byte is
+  valid, the read returns zero.
+
 ![SPI memory-mapped register and status bit layout](report/images/spi-register-map.svg)
 
 *Figure 5 — SPI register map. In status port `0x51`, bit 0 is `busy`, bit 1
@@ -747,6 +763,36 @@ Verification combines focused module checks with whole-program checks:
    outputs, configurable SPI response handling, and waveform results.
 6. **Lint:** check both baseline and SPI-enabled top-level RTL hierarchies.
 
+### Testbench scope and claim limits
+
+The unit-test runner discovers every `tb_*.v` file except the conformance
+harness `tb_dsd8.v`; that harness is executed separately by
+`run_conformance.py`. The 13/13 result therefore means that 13 discovered
+bench files completed successfully, not that every RTL module or every
+possible input combination was exhaustively proven.
+
+| Bench file | What it checks |
+| --- | --- |
+| `tb_alu_example.v` | Eight operations, directed vectors, and 10,000 seeded operand pairs against independent Verilog reference functions. |
+| `tb_control_unit.v` | Fetch/execute/halt state behavior and control enables. |
+| `tb_data_memory.v` | Addressed read/write behavior and memory edges. |
+| `tb_dsd8_cpu.v` | CPU datapath/control integration and retirement behavior. |
+| `tb_dsd8_top.v` | Baseline top-level integration and board-facing behavior. |
+| `tb_flags_reg.v` | Flag reset, hold, and write behavior. |
+| `tb_instr_decoder.v` | All 65,536 instruction words and field extraction/overlap. |
+| `tb_instr_memory.v` | Instruction-ROM addressing and image-read behavior. |
+| `tb_io_bus.v` | Port decode, read-data selection, ready routing, and unmapped-port completion. |
+| `tb_prog_counter.v` | Reset, hold, increment, target load, and wrap behavior. |
+| `tb_register_file.v` | Reset, all register writes/reads, both read ports, and write-enable behavior. |
+| `tb_spi_master.v` | Divider, Mode 0 edges, MSB-first order, status, bounded backpressure, RX data, RX-valid clearing, and reset during a frame. |
+| `tb_spi_top.v` | Processor-to-SPI wrapper path with a simulated slave response. |
+
+The conformance runner uses the local Python assembler and reference
+simulator to generate expected retirement traces. It is strong for
+cross-module trace comparison, but the reference and RTL share some
+instruction-format assumptions. Official instructor traces or another
+team's testbench would be independent evidence and are not present here.
+
 ### Selected coverage evidence
 
 - The instruction decoder bench checks all **65,536** possible 16-bit words
@@ -767,7 +813,7 @@ The detailed test plan and risk notes are in
 
 | Command/check | Result | What it establishes |
 | --- | ---: | --- |
-| `python scripts/run_unit_tests.py` | **13 / 13 passed** | All discovered local Verilog unit/integration benches passed, including SPI master/top benches. |
+| `python scripts/run_unit_tests.py` | **13 / 13 passed** | Every discovered `tb_*.v` file except the separate `tb_dsd8.v` conformance harness passed. |
 | `python scripts/run_conformance.py` | **45 / 45 passed** | Locally authored assembly programs matched the reference retirement traces. |
 | `python -m unittest dashboard.test_server` | **12 / 12 passed** | Dashboard API, examples, RTL simulation paths, SPI reply/frame handling, and waveform-related checks passed. |
 | `make lint` | **Clean** | Verilator lint completed for the baseline and SPI-enabled tops with no warnings. |
@@ -791,9 +837,12 @@ When external tests become available, run them independently and record the
 tool version, test source, inputs, and result. Do not treat the local
 reference-model regression as a substitute for an official suite.
 
-## 14. Performance, CPI and bottlenecks
+## 14. Performance and cycle accounting
 
-### Cycle-level estimates
+### What is measured and what is derived
+
+The processor is a two-state multi-cycle FSM. The following statement is
+derived from that control structure, not a measured FPGA CPI:
 
 - A typical instruction takes a `FETCH` and an `EXECUTE` cycle: a minimum
   baseline of approximately **2 processor clocks per retired instruction**
@@ -809,6 +858,13 @@ reference-model regression as a substitute for an official suite.
   simulation count for that specific program, not a general clock-frequency
   or hardware throughput claim.
 
+For a complete program, a useful cycle metric is
+`CPI = processor cycles / retired instructions`. The 10-cycle addition run
+has a measured CPI of 2.0 for that program. It does not establish a general
+CPI for every DSD-8 program, an FPGA CPI, or a maximum clock frequency.
+Programs containing I/O waits, branches, or different instruction mixes
+will have different cycle counts.
+
 ### Bottlenecks and future improvements
 
 | Current limitation | Possible improvement | Trade-off |
@@ -819,7 +875,7 @@ reference-model regression as a substitute for an official suite.
 | Simulation-only memory initialization evidence | Synthesize and test on the target FPGA | Confirms actual memory mapping, reset, timing, and board behavior |
 | No measured maximum clock or external-device throughput | Add timing constraints and board-level measurement | Requires the target board, pin constraints, and electrical measurements |
 
-No measured FPGA frequency, silicon/board CPI, target-mapped gate count,
+No measured FPGA frequency, board-level CPI, target-mapped gate count,
 power, or device-specific synthesis result is claimed in this project README.
 
 ## 15. Key takeaways and lessons learned
@@ -846,11 +902,12 @@ concrete follow-up work: add a FIFO or interrupt only with defined
 backpressure behavior, select an FPGA target before making resource claims,
 and verify the electrical interface with hardware.
 
-Each member should add a short first-person reflection before submission:
-what part they personally implemented, one specific issue they debugged,
-and how that experience changed their understanding of the processor.
-These individual experiences are intentionally left for the members to
-write in their own words.
+The report above records project-level technical lessons. It does not invent
+member-specific personal experiences. Before submission, each member should
+add a short first-person paragraph naming one module or integration task they
+personally owned, one concrete problem they debugged, and one lesson that
+changed their understanding. A personal reflection should be written by the
+member, not generated as a substitute for their own account.
 
 ## 16. Dashboard, screenshots and demonstrations
 
@@ -1027,8 +1084,11 @@ Useful project documents:
 ### Required team video
 
 The assignment requires a 5–10 minute video explaining system design and
-important results. The video is not attached in this repository yet. A useful
-outline is:
+important results. The team video is available here:
+
+- [DSD-8 project video — Google Drive](https://drive.google.com/file/d/1UvamaYV9jrt6qF0lh_eKvfHXEpBqTDwd/view?usp=sharing)
+
+A useful outline is:
 
 1. Introduce the team, processor, and project goals.
 2. Walk through the architecture and one normal instruction.
@@ -1038,6 +1098,5 @@ outline is:
 6. Have each member describe an individual contribution, challenge, and
    lesson learned.
 
-Before final submission, record and attach the video, add its link here and in
-the HTML report, include each member's personal reflection, and rerun the
-documented tests on the submission environment.
+Before final submission, include each member's personal reflection and rerun
+the documented tests on the submission environment.

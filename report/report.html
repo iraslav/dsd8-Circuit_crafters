@@ -185,9 +185,9 @@
         <p class="lede">The DSD-8 is a small Harvard-style, eight-bit processor implemented in Verilog. The project translates a frozen instruction-set and module-interface specification into a working datapath, control FSM, memories, I/O system, and verification environment.</p>
         <p>The implementation includes an assembler and reference simulator, self-checking RTL unit benches, a 45-program locally authored conformance suite, and a browser dashboard that compiles and runs the actual RTL through Icarus Verilog. A required memory-mapped SPI master is integrated in a separate wrapper so the baseline top-level interface remains intact.</p>
         <div class="badges">
-          <span class="badge pass">13 / 13 RTL unit benches pass</span>
-          <span class="badge pass">45 / 45 local conformance programs pass</span>
-          <span class="badge pass">12 / 12 dashboard tests pass</span>
+          <span class="badge pass">13 / 13 discovered local bench files pass</span>
+          <span class="badge pass">45 / 45 local reference-model programs pass</span>
+          <span class="badge pass">12 / 12 dashboard unit tests pass</span>
           <span class="badge pass">Baseline and SPI tops lint clean</span>
           <span class="badge pass">Yosys generic synthesis complete</span>
           <span class="badge pending">Physical FPGA not verified</span>
@@ -239,10 +239,10 @@
             <div class="cell task" style="grid-row:4">Core / top-level integration</div><div class="bar done" style="grid-column:3 / 5; grid-row:4">M3 · integrated</div>
             <div class="cell task" style="grid-row:5">Instruction regression &amp; bug fixing</div><div class="bar done" style="grid-column:4 / 6; grid-row:5">M4–M5 · 45/45 pass</div>
             <div class="cell task" style="grid-row:6">SPI add-on &amp; demonstrations</div><div class="bar done" style="grid-column:4 / 7; grid-row:6">Six demos · tested</div>
-            <div class="cell task" style="grid-row:7">Final report, video &amp; oral defense</div><div class="bar pending" style="grid-column:7 / 8; grid-row:7">Video pending</div>
+            <div class="cell task" style="grid-row:7">Final report, video &amp; oral defense</div><div class="bar done" style="grid-column:7 / 8; grid-row:7">Report + video ready</div>
           </div>
         </div>
-        <figcaption><strong>Figure 1 — Project implementation Gantt chart.</strong> The planned milestone sequence is based on the course kickoff. Green indicates corresponding implementation/test artifacts exist; amber identifies deliverables still requiring team action. The chart does not imply actual milestone dates or submission history.</figcaption>
+        <figcaption><strong>Figure 1 — Project implementation Gantt chart.</strong> The planned milestone sequence is based on the course kickoff. Green indicates that the corresponding implementation, report, or video artifact is available in the current project. The chart does not claim that an oral-defense date has occurred or that exact milestone dates were recorded.</figcaption>
         </figure>
       </section>
 
@@ -468,7 +468,16 @@ HLT</pre>
         <span class="section-no">10 · Additional hardware · SPI master</span>
         <h2>Memory-mapped, full-duplex SPI Mode 0</h2>
         <p>The SPI master in <code>rtl/spi_master.v</code> is attached to the existing I/O bus; it adds no CPU opcode. The original <code>dsd8_top</code> remains SPI-disabled with its original ports. <code>dsd8_spi_top</code> enables the same system and exposes <code>spi_miso</code>, <code>spi_mosi</code>, <code>spi_sclk</code>, and active-low <code>spi_cs_n</code>.</p>
-        <p>Figure 7 summarizes the four SPI ports and decodes the status bits so the assembly transaction below can be followed at register level.</p>
+        <p>Figures 7a and 7b separate the conventional SPI teaching model from the actual DSD-8 hardware boundary. The general diagram shows a full master/slave architecture; the project diagram follows the CPU request through the I/O bus to the implemented master and out to the serial pins.</p>
+        <figure class="diagram">
+          <img src="images/SPI.jpeg" alt="General SPI Mode 0 master and slave architecture with control FSM, clock divider, TX and RX shift registers, MOSI, MISO, SCLK and chip select" loading="lazy">
+          <figcaption><strong>Figure 7a — General SPI Mode 0 teaching diagram.</strong> This illustration explains conventional master/slave roles and full-duplex data flow. It is conceptual: the DSD-8 RTL implements the master, while the dashboard testbench supplies MISO from a simulated slave response.</figcaption>
+        </figure>
+        <figure class="diagram">
+          <img src="images/spi-master-block.svg" alt="DSD-8 CPU, I/O bus, SPI registers, divider, transfer controller, TX and RX shifters, serial pins and simulated slave" loading="lazy">
+          <figcaption><strong>Figure 7b — Implemented DSD-8 SPI hardware boundary.</strong> CPU requests enter through the I/O bus and the memory-mapped register interface. The divider and transfer controller schedule SCLK/CS_n; TX and RX shifters connect the CPU byte to MOSI/MISO. Status and RX data return over the bus. The slave shown at the boundary is a simulation model, not a second RTL slave.</figcaption>
+        </figure>
+        <p>Figure 8 summarizes the four SPI ports and decodes the status bits so the assembly transaction below can be followed at register level.</p>
         <table>
           <thead><tr><th>Port</th><th>Access</th><th>Register behavior</th></tr></thead>
           <tbody>
@@ -478,17 +487,24 @@ HLT</pre>
             <tr><td><code>0x53</code></td><td>Read</td><td>Read RX byte; a valid read clears RX-valid. No-valid read returns zero.</td></tr>
           </tbody>
         </table>
+        <h3>How the CPU uses each SPI port</h3>
+        <ul>
+          <li><strong><code>0x50 — divider input/output:</code></strong> software writes D to set the clock ratio and can read the stored divider. A write is accepted only when no frame is busy.</li>
+          <li><strong><code>0x51 — status input:</code></strong> <code>IN R2,0x51</code> returns an 8-bit status byte. Bit 0 is <code>busy</code>, bit 1 is <code>RX-valid</code>, and bits 7:2 read zero. The assembly example masks with <code>0x02</code> and loops until RX-valid is one.</li>
+          <li><strong><code>0x52 — transmit-byte input:</code></strong> <code>OUT 0x52,R0</code> writes R0 and starts the frame. The byte is shifted out on MOSI, most-significant bit first.</li>
+          <li><strong><code>0x53 — received-byte input:</code></strong> <code>IN R1,0x53</code> reads the completed MISO byte. A valid read clears RX-valid; a read before RX-valid returns zero.</li>
+        </ul>
         <figure class="diagram">
           <img src="images/spi-register-map.svg" alt="Four SPI registers with a bit-level view of status at 0x51 and a divider frequency formula" loading="lazy">
-          <figcaption><strong>Figure 7 — SPI register and status bit layout.</strong> In port <code>0x51</code>, bit 0 is <code>busy</code> and bit 1 is <code>RX-valid</code>. Port <code>0x52</code> contains the transmit byte, not a frequency setting. Divider D is at <code>0x50</code>.</figcaption>
+          <figcaption><strong>Figure 8 — SPI register and status bit layout.</strong> In port <code>0x51</code>, bit 0 is <code>busy</code> and bit 1 is <code>RX-valid</code>. Port <code>0x52</code> contains the transmit byte, not a frequency setting. Divider D is at <code>0x50</code>.</figcaption>
         </figure>
         <h3>Divider and serial protocol</h3>
         <p>Each SCLK half-period lasts <code>D+1</code> processor-clock cycles, giving <code>fSCLK = fCPU / [2 × (D+1)]</code>. D=0 produces a ratio of <code>fCPU/2</code>; D=3 produces <code>fCPU/8</code>. These are RTL-derived ratios, not measured board frequencies. A byte occupies 16 half-periods, or <code>16 × (D+1)</code> processor clocks at the serial pins, excluding CPU polling and I/O instructions.</p>
         <p>Mode 0 keeps SCLK low while idle, samples MISO on each rising edge, and transmits most-significant bit first. A TX write places bit 7 on MOSI, clears the receive shifter and RX-valid flag, asserts active-low chip select, loads the divider counter, and sets busy. Divider terminal counts toggle SCLK. Rising edges shift MISO into RX; falling edges shift the next TX bit onto MOSI. After eight sample edges and the final falling edge, the master stores the received byte, sets RX-valid, clears busy, and releases chip select.</p>
-        <p>Figure 8 shows the Mode 0 sampling and shift edges for a complete one-byte exchange; the subsequent screenshot section contains the simulation capture.</p>
+        <p>Figure 9 shows the Mode 0 sampling and shift edges for a complete one-byte exchange; the subsequent screenshot section contains the simulation capture.</p>
         <figure class="diagram">
           <img src="images/spi-mode0-timing.svg" alt="Mode 0 SPI waveform with CS low, MOSI transmitting A6 and MISO receiving 5A, MSB first" loading="lazy">
-          <figcaption><strong>Figure 8 — Mode 0 frame example.</strong> The conceptual waveform shows TX <code>0xA6</code> and RX <code>0x5A</code>. MOSI is stable before each rising edge; MISO is sampled on rising edges; MOSI advances on falling edges. This explains the protocol and is distinct from the captured simulation screenshot below.</figcaption>
+          <figcaption><strong>Figure 9 — Mode 0 frame example.</strong> The conceptual waveform shows TX <code>0xA6</code> and RX <code>0x5A</code>. MOSI is stable before each rising edge; MISO is sampled on rising edges; MOSI advances on falling edges. This explains the protocol and is distinct from the captured simulation screenshot below.</figcaption>
         </figure>
         <h3>Software transaction and buffering</h3>
         <p>The program writes the divider if required, writes the TX byte, polls status bit 1 until RX-valid, then reads <code>0x53</code>. The receive storage is a single byte, not a FIFO. A new TX start clears RX-valid and discards an unread response; software should read each response before starting the next transfer. Writes to the TX and divider ports stall only while the SPI frame is busy. Allowing an OUT to wait for software to read RX would deadlock the processor because it could not reach the IN that consumes the byte.</p>
@@ -507,34 +523,34 @@ HLT</pre>
       <section id="visual-evidence">
         <span class="section-no">11 · Figures &amp; simulation evidence</span>
         <h2>Captured results from the local dashboard</h2>
-        <p>The earlier sections first explained the architecture, ISA, cycle behavior, and SPI pin protocol. Figures 9–14 are fresh captures of the local dashboard after successful RTL runs: the UI, the addition program's state/trace, and the simulated SPI transaction. Select a screenshot to view its full size.</p>
+        <p>The earlier sections first explained the architecture, ISA, cycle behavior, and SPI pin protocol. Figures 10–15 are local dashboard captures after successful RTL runs: the UI, the addition program's state/trace, and the simulated SPI transaction. Select a screenshot to view its full size.</p>
         <div class="evidence-grid">
           <figure class="evidence-shot">
             <a href="images/dashboard-home.png" target="_blank" rel="noopener"><img src="images/dashboard-home.png" alt="DSD-8 Processor dashboard landing page with architecture navigation and RTL-ready status" loading="lazy"></a>
-            <figcaption><strong>Figure 9 — Processor dashboard.</strong> Landing page and navigation into architecture, program execution, memory, SPI, waveforms and verification.</figcaption>
+            <figcaption><strong>Figure 10 — Processor dashboard.</strong> Landing page and navigation into architecture, program execution, memory, SPI, waveforms and verification.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/program-workbench.png" target="_blank" rel="noopener"><img src="images/program-workbench.png" alt="Assembly workbench after running the addition example in the Verilog RTL" loading="lazy"></a>
-            <figcaption><strong>Figure 10 — Assembly workbench.</strong> The add-and-display example is assembled and run through the Verilog RTL simulation path.</figcaption>
+            <figcaption><strong>Figure 11 — Assembly workbench.</strong> The add-and-display example is assembled and run through the Verilog RTL simulation path.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/processor-state-final.png" target="_blank" rel="noopener"><img src="images/processor-state-final.png" alt="Final register and datapath values after the addition demo" loading="lazy"></a>
-            <figcaption><strong>Figure 11 — Final architectural state.</strong> The run ends with R0=7, R1=5, and R2=12, and includes the LED port write.</figcaption>
+            <figcaption><strong>Figure 12 — Final architectural state.</strong> The run ends with R0=7, R1=5, and R2=12, and includes the LED port write.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/instruction-trace-final.png" target="_blank" rel="noopener"><img src="images/instruction-trace-final.png" alt="Ten-cycle instruction timeline showing fetch and execute for the addition example" loading="lazy"></a>
-            <figcaption><strong>Figure 12 — Captured instruction timeline.</strong> FETCH and EXECUTE appear for each of five instructions, with retirement on the completed execute cycle; Figure 5 explains the first three at clock level.</figcaption>
+            <figcaption><strong>Figure 13 — Captured instruction timeline.</strong> FETCH and EXECUTE appear for each of five instructions, with retirement on the completed execute cycle; Figure 5 explains the first three at clock level.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/spi-exchange.png" target="_blank" rel="noopener"><img src="images/spi-exchange.png" alt="SPI observer showing transmitted byte A6, received byte 5A and completed frame" loading="lazy"></a>
-            <figcaption><strong>Figure 13 — SPI exchange observer.</strong> The RTL simulation transmits 0xA6, receives configured reply 0x5A, observes eight bits, and completes the frame.</figcaption>
+            <figcaption><strong>Figure 14 — SPI exchange observer.</strong> The RTL simulation transmits 0xA6, receives configured reply 0x5A, observes eight bits, and completes the frame.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/spi-waveform-labeled.png" target="_blank" rel="noopener"><img src="images/spi-waveform-labeled.png" alt="SPI waveform viewer showing clock, MOSI, MISO and chip select traces with signal labels" loading="lazy"></a>
-            <figcaption><strong>Figure 14 — Captured SPI pin waveform.</strong> The simulation capture shows SCLK, MOSI, MISO and active-low chip select; Figure 8 explains how to interpret the Mode 0 edges.</figcaption>
+            <figcaption><strong>Figure 15 — Captured SPI pin waveform.</strong> The simulation capture shows SCLK, MOSI, MISO and active-low chip select; Figure 9 explains how to interpret the Mode 0 edges.</figcaption>
           </figure>
         </div>
-        <p class="small">The addition run halted after 10 cycles with five retired instructions and final values <code>R0=0x07</code>, <code>R1=0x05</code>, and <code>R2=0x0C</code>. The SPI run sent <code>0xA6</code>, received the configured simulated reply <code>0x5A</code>, and halted after 32 cycles. These are local RTL simulation captures, not physical-hardware measurements; the verification section explains the testbench and evidence limits.</p>
+        <p class="small">The addition run halted after 10 cycles with five retired instructions and final values <code>R0=0x07</code>, <code>R1=0x05</code>, and <code>R2=0x0C</code>. The SPI capture shows the processor sending <code>0xA6</code> and receiving the configured simulated reply <code>0x5A</code>. These are local RTL simulation captures, not physical-hardware measurements; the verification section explains the testbench and evidence limits.</p>
       </section>
 
       <section id="development">
@@ -578,10 +594,10 @@ HLT</pre>
         <table>
           <thead><tr><th>Verification run</th><th>Measured outcome</th><th>Interpretation / limit</th></tr></thead>
           <tbody>
-            <tr><td><code>python scripts/run_unit_tests.py</code></td><td><strong>13 / 13 PASS</strong></td><td>All discovered module and integration benches passed, including SPI master/top.</td></tr>
-            <tr><td><code>python scripts/run_conformance.py</code></td><td><strong>45 / 45 PASS</strong></td><td>40 authored T01–T40-style tests, two worked examples and three smoke programs matched their reference traces.</td></tr>
+            <tr><td><code>python scripts/run_unit_tests.py</code></td><td><strong>13 / 13 PASS</strong></td><td>Every discovered <code>tb_*.v</code> file except the separate conformance harness passed. This is a local bench-file count, not exhaustive proof.</td></tr>
+            <tr><td><code>python scripts/run_conformance.py</code></td><td><strong>45 / 45 PASS</strong></td><td>40 authored T01–T40-style tests, two worked examples and three smoke programs matched the local reference traces.</td></tr>
             <tr><td><code>python -m unittest dashboard.test_server</code></td><td><strong>12 / 12 PASS</strong></td><td>Dashboard API, examples, configurable SPI RX, frame counts and waveform signals passed.</td></tr>
-            <tr><td>Verilator baseline + SPI top (<code>--lint-only -Wall</code>)</td><td><strong>PASS, no warnings</strong></td><td>Both top-level RTL hierarchies linted. Verilator reported 0.063 s and 0.104 s wall time respectively on this run; lint time is not design runtime.</td></tr>
+            <tr><td>Verilator baseline + SPI top (<code>--lint-only -Wall</code>)</td><td><strong>PASS, no warnings</strong></td><td>Both top-level RTL hierarchies linted. Lint is structural/static evidence, not functional simulation or synthesis.</td></tr>
             <tr><td>Official instructor testbench / another team's testbench</td><td><strong>Not available / not run</strong></td><td>No official test package or external team bench was present in the checkout.</td></tr>
           </tbody>
         </table>
@@ -592,6 +608,25 @@ HLT</pre>
           <li>Conformance uses exact instruction-retirement traces rather than only checking the final answer, which helps localize PC, writeback, memory, flags and retirement errors.</li>
           <li>The SPI bench checks mode-0 clock/data behavior, most-significant-bit-first ordering, divider timing, status, backpressure, receive data and RX-valid clearing.</li>
         </ul>
+        <h3>Exact local bench-file scope</h3>
+        <table>
+          <thead><tr><th>Bench file</th><th>Scope</th></tr></thead>
+          <tbody>
+            <tr><td><code>tb_alu_example.v</code></td><td>Eight operations, directed vectors, and 10,000 seeded operand pairs against independent Verilog reference functions.</td></tr>
+            <tr><td><code>tb_control_unit.v</code></td><td>Fetch/execute/halt state behavior and control enables.</td></tr>
+            <tr><td><code>tb_data_memory.v</code></td><td>Addressed RAM reads/writes and edge values.</td></tr>
+            <tr><td><code>tb_dsd8_cpu.v</code></td><td>CPU datapath/control integration and retirement behavior.</td></tr>
+            <tr><td><code>tb_dsd8_top.v</code></td><td>Baseline top-level integration and board-facing behavior.</td></tr>
+            <tr><td><code>tb_flags_reg.v</code></td><td>Flag reset, hold, and write behavior.</td></tr>
+            <tr><td><code>tb_instr_decoder.v</code></td><td>All 65,536 instruction words and field extraction/overlap.</td></tr>
+            <tr><td><code>tb_instr_memory.v</code></td><td>Instruction-ROM addressing and image-read behavior.</td></tr>
+            <tr><td><code>tb_io_bus.v</code></td><td>Port decode, read-data selection, ready routing, and unmapped-port completion.</td></tr>
+            <tr><td><code>tb_prog_counter.v</code></td><td>Reset, hold, increment, target load, and wrap behavior.</td></tr>
+            <tr><td><code>tb_register_file.v</code></td><td>Reset, all register writes/reads, both read ports, and write-enable behavior.</td></tr>
+            <tr><td><code>tb_spi_master.v</code></td><td>Divider, Mode 0 edges, MSB-first order, status, bounded backpressure, RX data, RX-valid clearing, and reset during a frame.</td></tr>
+            <tr><td><code>tb_spi_top.v</code></td><td>Processor-to-SPI wrapper path with a simulated slave response.</td></tr>
+          </tbody>
+        </table>
         <div class="callout warning"><strong>Not an official certification.</strong> The local Python reference simulator is used to generate expected behavior, so shared assembler/model assumptions are a residual risk. Instructor-supplied T01–T40 binaries/golden traces and partner benches must be run independently when supplied.</div>
       </section>
 
@@ -604,9 +639,10 @@ HLT</pre>
           <div class="card"><h4>SPI serialization</h4><p>One byte needs 16 SCLK half-periods, each <code>divider + 1</code> core clocks: approximately <code>16 × (divider + 1)</code> clocks for the pin-level frame, plus software polling and I/O instruction overhead.</p></div>
         </div>
         <p>For divider 3, each half-period lasts four processor clocks, so a frame occupies about 64 processor clocks at the SPI pins. The processor's busy-wait polling loop also consumes instruction cycles. These are cycle-model calculations from the RTL, not a measured maximum clock frequency or a physical-board throughput result.</p>
+        <div class="callout warning"><strong>CPI claim boundary.</strong> The 10-cycle addition capture has five retired instructions, so its measured simulation CPI is 2.0 for that specific program. The two-cycle FETCH/EXECUTE minimum is a derived control-state estimate, not a general DSD-8 CPI, FPGA CPI, or clock-frequency result. I/O waits and the software polling loop increase the measured cycle count.</div>
         <h3>Current bottlenecks and future work</h3>
         <ul>
-          <li><strong>Multi-cycle core:</strong> two-cycle minimum CPI limits instruction throughput. A pipeline could improve throughput, but would introduce hazard, forwarding, flush and exception complexity outside this project's chosen scope.</li>
+          <li><strong>Multi-cycle core:</strong> the derived two-cycle baseline limits instruction throughput. A pipeline could improve throughput, but would introduce hazard, forwarding, flush and exception complexity outside this project's chosen scope.</li>
           <li><strong>Software-polled SPI:</strong> polling occupies the CPU during a transfer. An interrupt or DMA-like interface would reduce CPU wait, but needs an architectural extension.</li>
           <li><strong>Single-byte receive storage:</strong> no FIFO means software must read RX before the next TX. A small RX/TX FIFO could improve burst handling, at added RTL and verification cost.</li>
           <li><strong>FPGA portability:</strong> data RAM uses simulation initialization; confirm synthesis mapping and power-up behavior on the target FPGA, or replace with an explicit initialization/reset strategy compatible with that device.</li>
@@ -631,13 +667,13 @@ HLT</pre>
           <li><strong>Explaining SPI to users:</strong> add progressive examples, a clear register map, a configurable simulated slave, and a waveform preset focused on the physical serial pins.</li>
           <li><strong>Evidence versus assumption:</strong> distinguish measured test outcomes from derived CPI estimates, planned milestones, and hardware behavior that has not been measured.</li>
         </ul>
-        <p class="small">For the assessed team reflection, each member should add a short personal paragraph describing their own module, a concrete debugging episode, collaboration feedback, and what they would change next time. The checkout does not contain personal reflections, so this section records technical takeaways rather than attributing experiences to individuals.</p>
+        <p class="small"><strong>Personal-reflection boundary.</strong> This report records project-level technical lessons but does not invent member-specific experiences. Before submission, Ali Hyder Khan, Khan Muhammad, and Mohsin Ali Raza should each add a first-person paragraph naming one owned module or integration task, one concrete debugging episode, and one lesson that changed their understanding. Those statements should come from the members themselves.</p>
       </section>
 
       <section id="video">
         <span class="section-no">17 · Required oral/video deliverable</span>
         <h2>5–10 minute system-design video</h2>
-        <div class="callout warning"><strong>Status: not recorded or attached.</strong> This code/report task cannot stand in for the required team video. Add the final video link or file reference here after the team records it.</div>
+        <div class="callout success"><strong>Team video available.</strong> The linked Google Drive recording explains the system design and project results.</div>
         <p>A practical seven-minute outline:</p>
         <ol class="video-plan">
           <li><strong>0:00–0:45 — Introduction:</strong> team members, project purpose, and what is simulated versus physical.</li>
@@ -647,7 +683,7 @@ HLT</pre>
           <li><strong>4:35–5:45 — Verification:</strong> report the 13/13, 45/45, 12/12 results and show one unit test or trace comparison.</li>
           <li><strong>5:45–7:00 — Reflection:</strong> one challenge and lesson per member, limitations, and a future improvement.</li>
         </ol>
-        <p><strong>Video:</strong> <span class="status pending">Not recorded yet; add the link or file when ready</span></p>
+        <p><strong>Video:</strong> <a href="https://drive.google.com/file/d/1UvamaYV9jrt6qF0lh_eKvfHXEpBqTDwd/view?usp=sharing" target="_blank" rel="noopener">Open the DSD-8 project video on Google Drive</a></p>
       </section>
 
       <section id="references">
