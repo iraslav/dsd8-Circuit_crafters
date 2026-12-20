@@ -760,10 +760,7 @@ current instruction address; `FSM_state` shows `FETCH`, `EXECUTE`, or
 `HALT`; `Retire` pulses only when the current instruction commits. ALU,
 register, memory, and I/O lanes show the corresponding data path.
 
-The examples below are real GTKWave captures from the project. Figure W3 is
-the exception: the equal-branch window capture was not in the saved set, so
-the report uses a real VCD-derived trace from that example and labels it
-explicitly.
+The examples below are real GTKWave captures from the project.
 
 #### W1 — Addition
 
@@ -785,12 +782,12 @@ carry/overflow bits with the arithmetic operation that produced them.*
 
 #### W3 — Equal branch
 
-![VCD-derived equal-branch waveform](report/images/gtkwave-equal-branch.png)
+![GTKWave capture for the equal-branch example](report/images/gtkwave-equal-branch.png)
 
 *Figure W3 — Equal-branch example. The PC and FSM lanes show the branch
 decision: equal operands produce a taken `BEQ` path, while the `Retire`
-lane marks the instruction commit. This is a real VCD-derived trace, not a
-hand-drawn diagram.*
+lane marks the instruction commit. Read the GTKWave cursor and lane values
+together to correlate the branch decision with the processor state.*
 
 #### W4 — Memory store/load
 

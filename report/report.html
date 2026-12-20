@@ -534,7 +534,7 @@ HLT</pre>
         <span class="section-no">09.1 · GTKWave / VCD evidence</span>
         <h2>Reading real processor and SPI waveforms</h2>
         <p class="lede">A GTKWave trace is a clock-by-clock evidence view of the RTL. Read it from left to right: <code>Clock</code> marks processor periods; <code>PC</code> identifies the current instruction address; <code>FSM_state</code> shows <code>FETCH</code>, <code>EXECUTE</code>, or <code>HALT</code>; and <code>Retire</code> pulses only when an instruction commits.</p>
-        <div class="callout"><strong>How to read the examples.</strong> Use <code>PC</code> and <code>FSM_state</code> to locate the instruction, then correlate the commit edge with <code>Retire</code>. The ALU, register, memory, I/O, and SPI lanes show what changed at that edge. The images are real saved VCD/GTKWave evidence; the equal-branch image is a VCD-derived rendering because a branch-window screenshot was not in the saved set.</div>
+        <div class="callout"><strong>How to read the examples.</strong> Use <code>PC</code> and <code>FSM_state</code> to locate the instruction, then correlate the commit edge with <code>Retire</code>. The ALU, register, memory, I/O, and SPI lanes show what changed at that edge. The images are real GTKWave captures saved from the project examples.</div>
         <div class="evidence-grid">
           <figure class="evidence-shot">
             <a href="images/gtkwave-addition.png" target="_blank" rel="noopener"><img src="images/gtkwave-addition.png" alt="Real GTKWave capture of the addition example" loading="lazy"></a>
@@ -545,8 +545,8 @@ HLT</pre>
             <figcaption><strong>Figure W2 — Carry and overflow.</strong> Correlate <code>ALU_A</code>, <code>ALU_B</code>, and <code>ALU_result</code> with <code>alu_flags</code>. The flag transitions occur at the same commit edge as the arithmetic operation, making carry and overflow behavior visible at clock level.</figcaption>
           </figure>
           <figure class="evidence-shot">
-            <a href="images/gtkwave-equal-branch.png" target="_blank" rel="noopener"><img src="images/gtkwave-equal-branch.png" alt="VCD-derived equal-branch waveform" loading="lazy"></a>
-            <figcaption><strong>Figure W3 — Equal branch.</strong> This real VCD-derived trace shows PC/FSM control flow for the equal-branch example. It is explicitly distinguished from the GTKWave window captures because the branch window screenshot was not available in the saved set.</figcaption>
+            <a href="images/gtkwave-equal-branch.png" target="_blank" rel="noopener"><img src="images/gtkwave-equal-branch.png" alt="Real GTKWave capture of the equal-branch example" loading="lazy"></a>
+            <figcaption><strong>Figure W3 — Equal branch.</strong> This GTKWave capture shows PC/FSM control flow for the equal-branch example. Correlate the branch decision with the cursor position and <code>Retire</code> lane to identify when the taken <code>BEQ</code> path commits.</figcaption>
           </figure>
           <figure class="evidence-shot">
             <a href="images/gtkwave-memory-store-load.png" target="_blank" rel="noopener"><img src="images/gtkwave-memory-store-load.png" alt="Real GTKWave capture of memory store/load" loading="lazy"></a>
