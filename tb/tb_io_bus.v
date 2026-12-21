@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module tb_io_bus;
+module tb_io_bus; 
 
     reg clk, rst_n;
     reg [7:0] io_port, io_wdata, switches;
