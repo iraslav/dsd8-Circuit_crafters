@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 module tb_data_memory;
-
+ 
     reg clk;
     reg [7:0] addr;
     reg we;
