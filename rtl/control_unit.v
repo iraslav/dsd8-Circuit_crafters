@@ -13,7 +13,7 @@
 // `retire` pulses exactly once per retired instruction -- never zero,
 // never twice.
 
-module control_unit (
+module control_unit ( 
     input  wire       clk,
     input  wire       rst_n,
     input  wire [3:0] opcode,
