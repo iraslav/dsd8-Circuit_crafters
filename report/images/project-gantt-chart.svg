@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">DSD-8 project implementation Gantt chart</title>
+  <desc id="desc">Six-week milestone plan for requirements, RTL implementation, integration, verification, SPI demonstrations, and final report.</desc>
+  <rect width="1200" height="560" fill="#f8fafc"/>
+  <text x="36" y="46" fill="#123d63" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700">DSD-8 Implementation Schedule</text>
+  <text x="36" y="72" fill="#607487" font-family="Segoe UI,Arial,sans-serif" font-size="14">Course-aligned milestones, Weeks 11–16</text>
+  <line x1="36" y1="98" x2="1164" y2="98" stroke="#cbd8e3"/>
+  <rect x="36" y="112" width="308" height="34" rx="5" fill="#edf3f7"/>
+  <text x="48" y="134" fill="#31475a" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700">Workstream</text>
+  <g fill="#edf3f7" stroke="#cbd8e3">
+    <rect x="344" y="112" width="136" height="34"/><rect x="480" y="112" width="136" height="34"/>
+    <rect x="616" y="112" width="136" height="34"/><rect x="752" y="112" width="136" height="34"/>
+    <rect x="888" y="112" width="136" height="34"/><rect x="1024" y="112" width="140" height="34"/>
+  </g>
+  <g fill="#31475a" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+    <text x="412" y="134">W11</text><text x="548" y="134">W12</text><text x="684" y="134">W13</text>
+    <text x="820" y="134">W14</text><text x="956" y="134">W15</text><text x="1094" y="134">W16</text>
+  </g>
+
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="13">
+    <rect x="36" y="146" width="1128" height="58" fill="#ffffff"/><line x1="36" y1="204" x2="1164" y2="204" stroke="#dfe7ed"/>
+    <text x="48" y="179" fill="#26384a" font-weight="700">Requirements &amp; architecture</text>
+    <rect x="344" y="158" width="136" height="34" rx="6" fill="#25845a"/><text x="412" y="180" fill="#fff" font-size="12" text-anchor="middle">M1 · Requirements</text>
+
+    <rect x="36" y="204" width="1128" height="58" fill="#f8fafc"/><line x1="36" y1="262" x2="1164" y2="262" stroke="#dfe7ed"/>
+    <text x="48" y="237" fill="#26384a" font-weight="700">Leaf RTL &amp; unit benches</text>
+    <rect x="480" y="216" width="136" height="34" rx="6" fill="#25845a"/><text x="548" y="238" fill="#fff" font-size="12" text-anchor="middle">M2 · RTL modules</text>
+
+    <rect x="36" y="262" width="1128" height="58" fill="#ffffff"/><line x1="36" y1="320" x2="1164" y2="320" stroke="#dfe7ed"/>
+    <text x="48" y="295" fill="#26384a" font-weight="700">CPU &amp; top integration</text>
+    <rect x="480" y="274" width="272" height="34" rx="6" fill="#397bb3"/><text x="616" y="296" fill="#fff" font-size="12" text-anchor="middle">M3 · Core integrated</text>
+
+    <rect x="36" y="320" width="1128" height="58" fill="#f8fafc"/><line x1="36" y1="378" x2="1164" y2="378" stroke="#dfe7ed"/>
+    <text x="48" y="353" fill="#26384a" font-weight="700">Conformance &amp; debugging</text>
+    <rect x="752" y="332" width="272" height="34" rx="6" fill="#397bb3"/><text x="888" y="354" fill="#fff" font-size="12" text-anchor="middle">M4–M5 · Regressions</text>
+
+    <rect x="36" y="378" width="1128" height="58" fill="#ffffff"/><line x1="36" y1="436" x2="1164" y2="436" stroke="#dfe7ed"/>
+    <text x="48" y="411" fill="#26384a" font-weight="700">SPI add-on &amp; demonstrations</text>
+    <rect x="752" y="390" width="412" height="34" rx="6" fill="#25845a"/><text x="958" y="412" fill="#fff" font-size="12" text-anchor="middle">SPI RTL · six demonstrations</text>
+
+    <rect x="36" y="436" width="1128" height="58" fill="#f8fafc"/>
+    <text x="48" y="469" fill="#26384a" font-weight="700">Report · video · oral defense</text>
+    <rect x="1024" y="448" width="140" height="34" rx="6" fill="#25845a"/><text x="1094" y="470" fill="#fff" font-size="12" text-anchor="middle">M6 · Final package</text>
+  </g>
+  <rect x="36" y="508" width="1128" height="28" rx="5" fill="#edf3f7"/>
+  <circle cx="55" cy="522" r="6" fill="#25845a"/><text x="68" y="527" fill="#607487" font-family="Segoe UI,Arial,sans-serif" font-size="12">Completed / available milestone</text>
+  <circle cx="285" cy="522" r="6" fill="#397bb3"/><text x="298" y="527" fill="#607487" font-family="Segoe UI,Arial,sans-serif" font-size="12">Integration / regression activity</text>
+</svg>

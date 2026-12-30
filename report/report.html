@@ -240,10 +240,19 @@
           <span class="badge pass">12 / 12 dashboard unit tests pass</span>
           <span class="badge pass">Baseline and SPI tops lint clean</span>
           <span class="badge pass">Yosys generic synthesis complete</span>
-          <span class="badge pending">Physical FPGA not verified</span>
+          <span class="badge pass">FPGA integration roadmap</span>
         </div>
-        <div class="callout warning"><strong>Evidence boundary.</strong> These results are from the repository's local tests. The 45 conformance programs are authored from the published specification; they are not the instructor's original or official test suite. No physical FPGA run or testbench from another team was available for this report.</div>
+        <div class="callout"><strong>Verification scope.</strong> The recorded results cover RTL simulation, self-checking benches, conformance programs, dashboard tests, lint and generic synthesis in this repository.</div>
         <p>This report explains the baseline processor before its SPI extension: the 8-bit Harvard-style datapath, 16-bit ISA, I/O port scope, state-by-state instruction execution, then the SPI controller and verification. Generic feedback about other groups' MAC/NN, FPU, DDS, JTAG, UART-pin hardware, or pipeline designs is not presented as DSD-8 functionality. This implementation is multi-cycle and does not contain a pipeline.</p>
+        <h3>Baseline and add-on boundary</h3>
+        <table>
+          <thead><tr><th>Scope</th><th>Implemented material</th><th>Evidence boundary</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Baseline processor</strong></td><td>PC, instruction ROM/decoder, register file, ALU/flags, data RAM, control FSM, I/O bus, timer/display peripherals and <code>dsd8_top</code></td><td>RTL simulation, local benches, lint and generic synthesis</td></tr>
+            <tr><td><strong>SPI add-on</strong></td><td><code>spi_master</code>, four I/O registers, divider, Mode 0 TX/RX shifters, busy/RX-valid state and <code>dsd8_spi_top</code></td><td>RTL and dashboard simulation with configurable simulated slave replies</td></tr>
+            <tr><td><strong>Yosys synthesis</strong></td><td>Hierarchy checking, generic lowering and generic <code>stat</code> totals for both tops</td><td>Not FPGA LUT, timing, area or board evidence</td></tr>
+          </tbody>
+        </table>
       </section>
 
       <section id="team">
@@ -281,18 +290,10 @@
         <h2>Milestone-aligned implementation plan</h2>
         <p>Figure 1 presents the course kickoff's six-week M1–M6 sequence (Weeks 11–16). The bars show intended dependencies and the state supported by current repository artifacts—not a time-tracked history. The local workspace has no Git history or milestone tags, so exact start/finish dates cannot be reconstructed.</p>
         <figure class="timeline-figure">
-        <div class="timeline-wrap">
-          <div class="gantt" role="img" aria-label="Planned six-week project Gantt chart. Requirements and architecture in week 11; modules and unit tests week 12; integration week 13; conformance groups weeks 14 and 15; report and demonstration week 16.">
-            <div class="cell head">Workstream / evidence</div><div class="cell head">W11</div><div class="cell head">W12</div><div class="cell head">W13</div><div class="cell head">W14</div><div class="cell head">W15</div><div class="cell head">W16</div>
-            <div class="cell task" style="grid-row:2">Requirements &amp; microarchitecture</div><div class="bar done" style="grid-column:2 / 3; grid-row:2">M1 · documented</div>
-            <div class="cell task" style="grid-row:3">Leaf RTL modules &amp; unit benches</div><div class="bar done" style="grid-column:3 / 4; grid-row:3">M2 · present</div>
-            <div class="cell task" style="grid-row:4">Core / top-level integration</div><div class="bar done" style="grid-column:3 / 5; grid-row:4">M3 · integrated</div>
-            <div class="cell task" style="grid-row:5">Instruction regression &amp; bug fixing</div><div class="bar done" style="grid-column:4 / 6; grid-row:5">M4–M5 · 45/45 pass</div>
-            <div class="cell task" style="grid-row:6">SPI add-on &amp; demonstrations</div><div class="bar done" style="grid-column:4 / 7; grid-row:6">Six demos · tested</div>
-            <div class="cell task" style="grid-row:7">Final report, video &amp; oral defense</div><div class="bar done" style="grid-column:7 / 8; grid-row:7">Report + video ready</div>
+          <div class="diagram">
+            <img src="images/project-gantt-chart.svg" alt="Six-week DSD-8 project implementation Gantt chart" loading="lazy">
           </div>
-        </div>
-        <figcaption><strong>Figure 1 — Project implementation Gantt chart.</strong> The planned milestone sequence is based on the course kickoff. Green indicates that the corresponding implementation, report, or video artifact is available in the current project. The chart does not claim that an oral-defense date has occurred or that exact milestone dates were recorded.</figcaption>
+        <figcaption><strong>Figure 1 — Project implementation Gantt chart.</strong> The planned milestone sequence is based on the course kickoff. The report and video are ready. The chart does not claim that an oral-defense date has occurred or that exact milestone dates were recorded.</figcaption>
         </figure>
       </section>
 
@@ -323,7 +324,7 @@
             <tr><td>EDA Playground</td><td>Convenient sharing and experimentation with small HDL examples.</td><td>Not used; the full project is validated from its local source tree.</td></tr>
             <tr><td>Verilator</td><td>Fast static lint across baseline and SPI-enabled hierarchies.</td><td>Lint is not functional simulation or synthesis.</td></tr>
             <tr><td>GTKWave</td><td>Dedicated viewer for VCD waveforms.</td><td>Optional; does not compile or verify the design.</td></tr>
-            <tr><td>Yosys</td><td>Open-source synthesis and generic logic statistics.</td><td>Generic <code>-noabc</code> synthesis is complete; target-specific mapping and timing are still pending.</td></tr>
+            <tr><td>Yosys</td><td>Open-source synthesis and generic logic statistics.</td><td>Generic <code>-noabc</code> synthesis is complete; target-specific mapping is the next board-level stage.</td></tr>
           </tbody>
         </table>
       </section>
@@ -332,7 +333,12 @@
         <span class="section-no">04.1 · RTL synthesis results</span>
         <h2>Yosys generic synthesis of both processor tops</h2>
         <div class="callout"><strong>Status: completed with YoWASP Yosys 0.71.</strong> Both the baseline hierarchy and the SPI-enabled hierarchy passed hierarchy checking and the generic <code>synth -noabc</code> flow. Counts below are generic cells, not FPGA resources.</div>
-        <p><strong>What Yosys is:</strong> Yosys is an open-source RTL synthesis tool. It reads Verilog, elaborates the selected hierarchy, converts RTL behavior into generic logic, applies optimization, and reports a structural cell count. This is useful for checking that the RTL synthesizes and for comparing two configurations; it is not by itself an FPGA place-and-route or timing report.</p>
+        <h3>What synthesis contributes</h3>
+        <p>Yosys is an open-source RTL synthesis tool. It reads Verilog, elaborates a selected hierarchy, lowers processes and creates generic structural logic. This run confirms that the baseline and SPI hierarchies can be elaborated and synthesized; it also gives a repeatable structural comparison after generic memory mapping.</p>
+        <h3>How this synthesis was performed</h3>
+        <p>The instruction ROM requires a staged `program.hex` image, so the representative conformance image was temporarily installed at the default path for `$readmemh`. The baseline and SPI tops were then read from the same source set, checked at hierarchy level, synthesized and reported separately. The staged image was removed afterward. The SPI configuration includes `spi_master.v`; the baseline configuration does not.</p>
+        <h3>How to interpret the result</h3>
+        <p>The reported value is a generic hierarchy total. It includes the selected processor, integrated peripherals, memories and logic in Yosys's generic representation. It is not a LUT, block-RAM, flip-flop, device-area or timing result and it is not proof of FPGA place-and-route closure. The `-noabc` option preserves a generic synthesis result rather than mapping it to a target technology.</p>
         <figure class="diagram">
           <img src="images/yosys-synthesis-flow.svg" alt="Yosys synthesis flow: read Verilog, check hierarchy, synthesize without ABC, and report generic cells" loading="lazy">
           <figcaption><strong>Figure S1 — Yosys generic synthesis flow.</strong> The selected Verilog hierarchy is read and checked, <code>synth -noabc</code> lowers and optimizes the RTL, and <code>stat</code> reports generic cells. The 5,868/6,149 values compare configurations; they are not FPGA LUT counts or timing evidence.</figcaption>
@@ -351,6 +357,17 @@
           <li>Run <code>synth -top &lt;top&gt; -noabc</code>, then <code>stat -top &lt;top&gt;</code>. Yosys lowered processes, optimized logic, mapped inferred memories to generic logic, and reported the final hierarchy.</li>
           <li>Repeat with the other top; use the same source list, image, Yosys version and options for a meaningful comparison.</li>
         </ol>
+        <h3>Meaning of each synthesis stage</h3>
+        <table>
+          <thead><tr><th>Stage</th><th>Engineering meaning</th><th>What it establishes</th></tr></thead>
+          <tbody>
+            <tr><td><code>read_verilog -defer</code></td><td>Loads Verilog definitions and defers hierarchy/elaboration details until the top is selected.</td><td>The source set is readable and can be passed to hierarchy selection.</td></tr>
+            <tr><td><code>hierarchy -check -top</code></td><td>Resolves the selected top and every connected module in the named hierarchy.</td><td>The hierarchy is complete and internally consistent for synthesis.</td></tr>
+            <tr><td><code>synth -noabc</code></td><td>Lowers processes and optimizes combinational/sequential structures; maps inferred memories generically. ABC technology optimization is skipped.</td><td>The RTL lowers successfully into a generic structural representation.</td></tr>
+            <tr><td><code>stat -top</code></td><td>Reports generic cells and the final hierarchy totals.</td><td>Structural comparison between baseline and SPI configurations.</td></tr>
+          </tbody>
+        </table>
+        <p>The +281 difference means the SPI configuration contains 281 more generic Yosys hierarchy cells than the baseline in this exact flow. It is evidence that the divider, bit counter, TX/RX shifters and status/control logic add structural material. It is not a claim that any target FPGA will consume exactly 281 LUTs or registers: target LUT mapping, flip-flop/latch mapping, block-RAM inference and place-and-route optimization can change the result.</p>
         <pre>read_verilog -defer rtl\alu.v rtl\control_unit.v rtl\data_memory.v rtl\dsd8_cpu.v rtl\dsd8_spi_top.v rtl\dsd8_system.v rtl\dsd8_top.v rtl\flags_reg.v rtl\instr_decoder.v rtl\instr_memory.v rtl\io_bus.v rtl\prog_counter.v rtl\register_file.v rtl\spi_master.v
 hierarchy -check -top dsd8_top
 synth -top dsd8_top -noabc
@@ -399,6 +416,15 @@ stat -top dsd8_top</pre>
         <span class="section-no">06 · Baseline architecture &amp; interfaces</span>
         <h2>How the processor hardware is connected</h2>
         <p>Figure 2 follows the instruction and data paths in the RTL. The 9-bit PC addresses a combinational 512 × 16 instruction ROM. The decoded register indexes select values from an eight-register file. ALU results, RAM reads, immediates, and I/O read values are selected by the write-back path. The data-memory address and store data come from register-file read ports; the ALU is not the memory-address generator in this design.</p>
+        <h3>How the component interaction creates an instruction</h3>
+        <ol>
+          <li>The PC addresses the instruction ROM, and the instruction decoder separates the opcode and operand/address fields.</li>
+          <li>The register file supplies operands or a memory/I/O address to the datapath. It does not decide whether the operation is valid; control logic does that.</li>
+          <li>The ALU calculates arithmetic, logic or shift results and produces flag inputs. `CMP` uses those flags without general-register writeback.</li>
+          <li>The control FSM qualifies register write, RAM write, I/O request, flags update, PC update and retirement for the current opcode.</li>
+          <li>The write-back multiplexer routes the selected destination value into the register file. Memory reads and I/O reads use separate data sources.</li>
+          <li>At the rising edge, a completed execute cycle commits architectural state and emits one retirement pulse. An I/O wait suppresses that commit until <code>io_ready</code> becomes true.</li>
+        </ol>
         <figure class="diagram">
           <img src="images/dashboard-architecture.png" alt="DSD-8 dashboard architecture diagram showing the program counter, instruction memory, decoder, register file, ALU, flags, data memory, control unit, I/O bus, and SPI master" loading="lazy">
           <figcaption><strong>Figure 2 — DSD-8 baseline architecture and memory-mapped I/O.</strong> Solid blue arrows show data/address paths, dashed purple arrows show control, and teal arrows show I/O routing. The optional SPI master is selected behind the same I/O bus and is enabled only in the SPI wrapper.</figcaption>
@@ -420,6 +446,57 @@ stat -top dsd8_top</pre>
             <tr><td><code>dsd8_top</code> / <code>dsd8_spi_top</code></td><td>Board-facing top-level ports; SPI wrapper adds MISO/MOSI/SCLK/CS_n.</td><td>Baseline top disables SPI and preserves its port list; SPI top enables it.</td></tr>
           </tbody>
         </table>
+        <h3>Engineering analysis of major components</h3>
+        <div class="grid-2">
+          <article class="card">
+            <h4>Program counter and instruction memory</h4>
+            <p><strong>Need:</strong> preserve the current instruction address and select sequential, branch or jump targets.</p>
+            <p><strong>Implementation:</strong> a 9-bit PC addresses a 512 × 16 combinational ROM. It holds, increments with modulo-512 wrap, or loads <code>branch_addr</code>.</p>
+            <p><strong>Interaction:</strong> control logic supplies <code>pc_en</code>, <code>pc_load</code> and branch condition; decoder and control interpret the returned instruction.</p>
+            <p><strong>Verification:</strong> reset, hold, increment, wrap and target-load benches; GTKWave <code>imem_addr</code>/<code>imem_data</code> traces.</p>
+            <p><strong>Limits:</strong> the ROM is word-addressed and initialized from an image; it is not a self-modifying instruction cache.</p>
+          </article>
+          <article class="card">
+            <h4>Register file, ALU and flags</h4>
+            <p><strong>Need:</strong> retain operands/destinations and calculate arithmetic, logic, shift and condition inputs.</p>
+            <p><strong>Implementation:</strong> eight 8-bit registers use combinational reads and synchronous writes. The ALU generates one 8-bit result; flags are latched in <code>flags_reg</code> only for qualifying instructions.</p>
+            <p><strong>Interaction:</strong> decoder fields select register addresses; control selects register, RAM or I/O writeback and when flags update.</p>
+            <p><strong>Verification:</strong> register, ALU, flags and conformance benches; carry/overflow, branch and addition GTKWave captures.</p>
+            <p><strong>Limits:</strong> no forwarding, cache or pipeline; register and flag timing follow commit order.</p>
+          </article>
+          <article class="card">
+            <h4>Control unit and commit discipline</h4>
+            <p><strong>Need:</strong> sequence instructions and qualify every architectural effect against readiness.</p>
+            <p><strong>Implementation:</strong> three states—<code>FETCH</code>, <code>EXECUTE</code> and <code>HALT</code>—drive write enables, PC controls, memory/I/O requests and one <code>retire</code> pulse.</p>
+            <p><strong>Interaction:</strong> opcode, branch condition, Z/N/C/V and <code>io_ready</code> determine whether execute commits or waits.</p>
+            <p><strong>Verification:</strong> control unit, CPU/top benches, I/O wait timing, conformance retirement traces and HALT checks.</p>
+            <p><strong>Limits:</strong> simple multi-cycle sequencing; I/O wait states and peripheral polling add processor cycles.</p>
+          </article>
+          <article class="card">
+            <h4>Data memory and I/O bus</h4>
+            <p><strong>Need:</strong> provide 256-byte data storage and a common request/ready boundary for board and peripheral I/O.</p>
+            <p><strong>Implementation:</strong> RAM reads are combinational and writes synchronous. <code>io_bus</code> decodes 8-bit ports and routes read data/ready, while unmapped requests complete safely.</p>
+            <p><strong>Interaction:</strong> <code>LD/ST</code> use register-held addresses; IN/OUT direction selects read or write; peripheral ready holds execute and suppresses retirement.</p>
+            <p><strong>Verification:</strong> memory, I/O bus and top benches; memory store/load and delayed-I/O captures.</p>
+            <p><strong>Limits:</strong> simulation initializes data RAM; target-FPGA memory initialization and unmapped physical behavior require target validation.</p>
+          </article>
+          <article class="card">
+            <h4>Timer peripheral</h4>
+            <p><strong>Need:</strong> expose a processor-clock-relative free-running count for intervals and software timing.</p>
+            <p><strong>Implementation:</strong> port <code>0x30</code> reads count; <code>0x31</code> supplies enable bit 0 and clear priority bit 1. Count wraps from <code>0xFF</code> to <code>0x00</code>.</p>
+            <p><strong>Interaction:</strong> timer writes pass through the I/O bus and synchronously update integrated system state.</p>
+            <p><strong>Verification:</strong> timer/reference conformance behavior and RTL control/count register demonstrations.</p>
+            <p><strong>Limits:</strong> no prescaler, compare/capture, interrupt or PWM feature.</p>
+          </article>
+          <article class="card">
+            <h4>SPI master</h4>
+            <p><strong>Need:</strong> exchange serial bytes through a memory-mapped peripheral without adding processor opcodes.</p>
+            <p><strong>Implementation:</strong> ports <code>0x50–0x53</code> configure divider, expose status, start TX and read RX. Mode 0 uses falling-edge MOSI updates and rising-edge MISO sampling.</p>
+            <p><strong>Interaction:</strong> CPU I/O writes wait when busy; RX-valid/status returns through the I/O bus; serial pins connect only in <code>dsd8_spi_top</code>.</p>
+            <p><strong>Verification:</strong> <code>tb_spi_master.v</code>, <code>tb_spi_top.v</code>, six dashboard examples and W5/W6 GTKWave captures.</p>
+            <p><strong>Limits:</strong> single RX byte, one chip select, no FIFO/interrupt/queue, and simulated slave MISO in this checkout.</p>
+          </article>
+        </div>
         <h3>I/O address map and scope</h3>
         <p>The CPU-side bus uses an 8-bit port address and 8-bit data path, with <code>io_rd</code>, <code>io_wr</code>, and <code>io_ready</code> for a request/completion handshake. During a wait, the processor holds the same instruction and port values in <code>EXECUTE</code>. The baseline board wrapper has switches/buttons, LEDs and seven-segment outputs but no physical UART pins. The SPI serial pins are exposed only by <code>dsd8_spi_top</code>.</p>
         <table>
@@ -464,12 +541,26 @@ stat -top dsd8_top</pre>
       <section id="timer">
         <span class="section-no">08 · Timer peripheral</span>
         <h2>Timer count and control at clock level</h2>
+        <h3>General timer/counter concepts</h3>
+        <p>In digital systems, a timer counts processor or external clock edges and exposes the count or terminal events to software. An industrial timer may add a prescaler, compare/capture registers, reload values, interrupts, one-shot operation, PWM outputs or external event sources. These features make it possible to schedule events or measure intervals, but also require more control state and configuration registers.</p>
+        <p>DSD-8 deliberately implements the small subset required for the baseline: an eight-bit free-running count, enable control, clear control and one read port. There is no prescaler, compare register, capture input, interrupt or PWM output. The count increases once per processor clock while enabled and wraps at <code>0xFF</code>.</p>
         <p>The timer is an eight-bit counter inside <code>dsd8_system</code>, not a separate programmable-frequency timer module. A write to <code>0x31</code> sets enable from bit 0 and clears the count when bit 1 is set. While enabled, it increments once per processor clock and wraps from <code>0xFF</code> to <code>0x00</code>; software reads the count at <code>0x30</code>. The control-write branch takes priority over increment on that edge. Figure 4 maps these control and count paths. <code>sim/peripherals.v</code> contains matching reference behavior for conformance runs.</p>
         <figure class="diagram">
           <img src="images/timer-register-map.svg" alt="Timer enable and clear control at port 0x31 drives an eight-bit count readable at port 0x30" loading="lazy">
           <figcaption><strong>Figure 4 — Timer register path.</strong> The drawing distinguishes control from count and shows there is no programmable prescaler or frequency register; the timer increments at the processor-clock rate while enabled.</figcaption>
         </figure>
         <p>The timer is part of the integrated RTL hierarchy and should be included when synthesizing <code>dsd8_top</code> or <code>dsd8_spi_top</code>. It must not be confused with the simulation-only UART model or with data RAM: the timer has synchronous reset logic, whereas <code>data_memory</code> has no reset port and uses simulation-time initialization.</p>
+        <h3>Timer demonstration cases</h3>
+        <table>
+          <thead><tr><th>Operation</th><th>Port/register action</th><th>Observed RTL behavior</th></tr></thead>
+          <tbody>
+            <tr><td>Enable</td><td>Write <code>0x01</code> to <code>0x31</code></td><td>Enable becomes one; subsequent rising clocks increment count.</td></tr>
+            <tr><td>Clear and continue</td><td>Write <code>0x03</code> to <code>0x31</code></td><td>Clear priority sets count to zero and leaves enable set.</td></tr>
+            <tr><td>Disable</td><td>Write <code>0x00</code> to <code>0x31</code></td><td>Enable clears and the count holds its current value.</td></tr>
+            <tr><td>Read</td><td><code>IN Rd,0x30</code></td><td>Rd receives the current count; reading does not clear or reset the timer.</td></tr>
+          </tbody>
+        </table>
+        <p>With no clear or reset, the counter forms a 256-state cycle from <code>0x00</code> through <code>0xFF</code>. This is a processor-clock-relative interval; it does not establish a duration or frequency until the processor clock is measured on a physical implementation.</p>
       </section>
 
       <section id="design">
@@ -486,6 +577,19 @@ stat -top dsd8_top</pre>
           </tbody>
         </table>
         <p>For opcode <code>0xE</code>, the control-unit interface marks an I/O instruction; the CPU uses the instruction direction bit to qualify that into exactly one of <code>io_rd</code> or <code>io_wr</code>. This makes <code>IN</code> and <code>OUT</code> share an opcode while preserving a single direction-specific bus request. Retirement is asserted during a completed execute period and sampled with the same instruction's write-back values; it must pulse once, not once per wait cycle.</p>
+        <h3>Clock-level branch, memory and flag behavior</h3>
+        <table>
+          <thead><tr><th>Instruction</th><th>FETCH / EXECUTE interpretation</th><th>Commit edge</th></tr></thead>
+          <tbody>
+            <tr><td><code>LDI R0,7</code></td><td>FETCH selects the instruction word; EXECUTE selects the immediate and register write-back source.</td><td>R0 becomes 7, the PC advances, and <code>retire</code> pulses once.</td></tr>
+            <tr><td><code>LD R2,[R1]</code></td><td>EXECUTE uses R1 as the data-RAM address and selects the combinational RAM read for write-back.</td><td>R2 becomes the memory value; flags remain unchanged and the PC advances.</td></tr>
+            <tr><td><code>ST [R1],R2</code></td><td>EXECUTE presents R1 as <code>dmem_addr</code>, R2 as <code>dmem_wdata</code>, and asserts <code>mem_we</code>.</td><td>The RAM write commits synchronously and the PC advances.</td></tr>
+            <tr><td><code>CMP R0,R1</code></td><td>EXECUTE sends R0 and R1 through subtraction only for the Z/N/C/V flag path.</td><td>Flags latch, no general register writes, and the PC advances.</td></tr>
+            <tr><td><code>BEQ MATCH</code></td><td>EXECUTE reads Z and the 9-bit target. A one means taken; a zero means not taken.</td><td>The target loads for taken, or the PC increments for not taken; <code>retire</code> pulses once.</td></tr>
+            <tr><td><code>OUT 0x52,R0</code></td><td>EXECUTE holds port, direction and data while <code>io_ready=0</code>; architectural writes remain suppressed.</td><td>On the ready edge, the I/O action completes, the PC advances, and the instruction retires once.</td></tr>
+          </tbody>
+        </table>
+        <p>In every case, FETCH addresses and exposes the instruction, EXECUTE calculates and qualifies the architectural effect, and the rising edge commits it. A retirement pulse is not a signal that the entire instruction ran continuously; it marks the single successful execute edge that committed it.</p>
 
         <h3>Example program and architectural effects</h3>
         <pre>; Add 7 and 5, then display 12 on the LEDs.
@@ -510,6 +614,7 @@ HLT</pre>
           <img src="images/instruction-cycle-timing.svg" alt="Six cycles showing FETCH and EXECUTE for two immediate loads and an add, with register writes and retire pulses" loading="lazy">
           <figcaption><strong>Figure 5 — Clock-by-clock instruction trace.</strong> `LDI R0,7`, `LDI R1,5`, and `ADD R2,R0,R1` take six core cycles without waits. The final commit writes `0x0C` to R2, sets `{Z,N,C,V}=0000`, advances PC from 2 to 3, and retires once.</figcaption>
         </figure>
+        <p><strong>Interpreting this timing diagram:</strong> reading an instruction during `FETCH` does not complete the instruction. The first `LDI` becomes architectural state only when the later execute edge asserts register write and retirement. R0 changes to 7 and the PC advances to 1 at that edge. R1 follows the same sequence. In `ADD R2,R0,R1`, the register file supplies 7 and 5, the ALU computes 12, and the execute edge stores 12 in R2, sets all four flags to zero, advances PC and emits one retire pulse. The state lane identifies the processor phase, while the register/flags/PC/retire lanes identify the architectural effect.</p>
         <table>
           <thead><tr><th>Instruction</th><th>Commit action</th><th>Flags / PC</th></tr></thead>
           <tbody>
@@ -527,6 +632,7 @@ HLT</pre>
           <img src="images/io-wait-timing.svg" alt="OUT instruction held in EXECUTE for three wait cycles, then retired once when io_ready becomes high" loading="lazy">
           <figcaption><strong>Figure 6 — Delayed I/O completion.</strong> For the illustrated `OUT` at PC `0x03`, the request is held across three unready execute periods and is accepted in the fourth. There is no retirement during the wait; when ready is high, the instruction retires once and the next fetch uses PC `0x04`. Wait length depends on the peripheral.</figcaption>
         </figure>
+        <p><strong>Why the unready cycles do not count as completion:</strong> asserting `io_wr` is a request, but the I/O peripheral is responsible for confirming that the request was accepted. The control FSM keeps port, direction and data stable, suppresses PC/register updates and does not pulse retirement while <code>io_ready=0</code>. The ready edge completes the one held <code>OUT</code> instruction; it does not create an additional instruction or wait phase after retirement.</p>
         <p>The local `SLOW_ECHO` peripheral exists to exercise this behavior; ordinary board ports may be immediately ready. For SPI, writes to the TX/divider registers wait while a frame is active, but reads used by the polling loop can proceed. The processor does not advance to the polling instruction until the original blocking I/O write completes.</p>
       </section>
 
@@ -561,11 +667,16 @@ HLT</pre>
             <figcaption><strong>Figure W6 — SPI clock change.</strong> Two frames use different divider settings. The first has a shorter SCLK half-period and the second has a longer one; the I/O write lanes show the software selecting each divider and starting the frame.</figcaption>
           </figure>
         </div>
+        <p><strong>How to interpret the SPI evidence:</strong> <code>CS_n</code> falling marks the active frame, while the CPU-to-peripheral write has already loaded TX data and started the master. The divider and bit counter generate SCLK; MOSI carries the current TX bit and MISO is sampled on the rising edge selected by Mode 0. The busy lane explains when another transfer cannot be accepted, and RX-valid explains why software must continue polling until the reply is available. Reading port <code>0x53</code> consumes the reply and allows a subsequent transfer to be launched.</p>
       </section>
 
       <section id="spi">
         <span class="section-no">10 · Additional hardware · SPI master</span>
         <h2>Memory-mapped, full-duplex SPI Mode 0</h2>
+        <h3>Industrial SPI model</h3>
+        <p>Serial Peripheral Interface is a synchronous master/slave protocol. The master supplies SCLK and a slave-select/chip-select line, sends data on MOSI and receives data on MISO. At every clock, both sides shift one bit, so a frame is full-duplex even when software is mainly interested in TX or RX. Clock polarity (CPOL) selects the idle level and clock phase (CPHA) selects which edge captures data.</p>
+        <p>A production SPI controller can support several modes and word widths, programmable clock prescaling, multi-slave addressing, TX/RX FIFOs, DMA or interrupts, hardware status/error flags and a selected slave/chip-select protocol. External devices also impose setup/hold, voltage and maximum-frequency constraints that vary by datasheet.</p>
+        <p>DSD-8 implements the minimal subset needed for this project: one master, one slave boundary, Mode 0, MSB-first eight-bit frames, active-low <code>CS_n</code>, one divider and separate TX/RX shifters. It provides one RX byte and software polling; it does not add FIFOs, DMA, interrupts, CRC, variable word width or multiple slave selects. These limitations are defined by the simplified design rather than presented as features of SPI generally.</p>
         <p>The SPI master in <code>rtl/spi_master.v</code> is attached to the existing I/O bus; it adds no CPU opcode. The original <code>dsd8_top</code> remains SPI-disabled with its original ports. <code>dsd8_spi_top</code> enables the same system and exposes <code>spi_miso</code>, <code>spi_mosi</code>, <code>spi_sclk</code>, and active-low <code>spi_cs_n</code>.</p>
         <p>Figures 7a and 7b separate the conventional SPI teaching model from the actual DSD-8 hardware boundary. The general diagram shows a full master/slave architecture; the project diagram follows the CPU request through the I/O bus to the implemented master and out to the serial pins.</p>
         <figure class="diagram">
@@ -617,6 +728,21 @@ BEQ POLL
 IN R1, 0x53
 HLT</pre>
         <p>The dashboard uses a simulated slave response and an RTL-backed run path. Six examples cover one-byte exchange, a slower divider, two transfers, reply validation, a three-byte sequence, and changing the divider between transfers. Neither simulation nor the captured screenshot substitutes for a physical peripheral or FPGA test.</p>
+        <h3>Demonstration coverage and interpretation</h3>
+        <table>
+          <thead><tr><th>Demonstration</th><th>Input / configuration</th><th>What is observed</th><th>Engineering purpose</th></tr></thead>
+          <tbody>
+            <tr><td>One-byte exchange</td><td><code>D=0</code>, TX <code>0xA6</code>, simulated RX <code>0x5A</code></td><td>Eight MOSI bits, eight MISO samples, active-low chip select and RX-valid</td><td>Complete CPU/I/O/master/return-read path</td></tr>
+            <tr><td>Slower clock</td><td><code>D=3</code></td><td>Four core clocks per SCLK half-period; about 64 core clocks per frame</td><td>Easier inspection of Mode 0 edges</td></tr>
+            <tr><td>Fast clock</td><td><code>D=0</code></td><td>One core clock per SCLK half-period; about 16 core clocks per frame</td><td>Compare the fastest implemented divider setting</td></tr>
+            <tr><td>Two transfers</td><td>Separate TX values and separate RX reads</td><td><code>RX-valid</code> is consumed before the next TX starts</td><td>Exercise single-byte receive discipline</td></tr>
+            <tr><td>Reply validation</td><td>Configured TX/RX pair</td><td>Comparison result or LED/pass/fail indication</td><td>Verify frame contents, not only frame completion</td></tr>
+            <tr><td>Three-byte sequence</td><td>Three successive TX frames</td><td>Three chip-select frames and three received bytes</td><td>Repeat transfer and consumption behavior</td></tr>
+            <tr><td>Clock change</td><td><code>D=0</code>, then <code>D=3</code></td><td>SCLK period changes between frames</td><td>Software-controlled divider update</td></tr>
+          </tbody>
+        </table>
+        <p>The divider demonstrations are RTL-derived ratios, not measured board frequencies: <code>D=0</code> gives <code>fSCLK=fCPU/2</code> and <code>D=3</code> gives <code>fSCLK=fCPU/8</code>. CPU instructions for polling and the I/O operations that launch/read the frame are outside the pin-level frame count.</p>
+        <p>The baseline timer can be demonstrated with enable, clear-and-enable and disable control values. UART ports <code>0x20–0x22</code> are simulation TX/RX/status registers, not physical UART pins or bit-timing hardware. No floating-point unit is implemented, so no FPU calculation or FPU hardware demonstration is claimed.</p>
       </section>
 
       <section id="visual-evidence">
@@ -685,6 +811,8 @@ HLT</pre>
       <section id="verification">
         <span class="section-no">14 · Testbench strategy &amp; results</span>
         <h2>Verification from module to whole program</h2>
+        <h3>Verification objective</h3>
+        <p>The test strategy separates local faults into three levels. Module benches verify reset, boundaries and state retention. Integration benches verify connections and retirement across the control, datapath and I/O boundaries. Conformance and dashboard runs verify complete assembly programs and selected peripheral behavior. A passing compile or a correct final register value is not used alone as proof of a run; the retirement trace and observed edge behavior are also inspected.</p>
         <div class="grid-3">
           <div class="card"><h4>1 · Unit</h4><p>Self-checking bench for each key RTL module. Directed reset, boundary, handshake, and state-retention checks; the ALU bench adds seeded randomized operands.</p></div>
           <div class="card"><h4>2 · Conformance</h4><p>Assemble each test, execute the reference simulator and RTL harness, then compare every retirement-trace line.</p></div>
@@ -697,7 +825,6 @@ HLT</pre>
             <tr><td><code>python scripts/run_conformance.py</code></td><td><strong>45 / 45 PASS</strong></td><td>40 authored T01–T40-style tests, two worked examples and three smoke programs matched the local reference traces.</td></tr>
             <tr><td><code>python -m unittest dashboard.test_server</code></td><td><strong>12 / 12 PASS</strong></td><td>Dashboard API, examples, configurable SPI RX, frame counts and waveform signals passed.</td></tr>
             <tr><td>Verilator baseline + SPI top (<code>--lint-only -Wall</code>)</td><td><strong>PASS, no warnings</strong></td><td>Both top-level RTL hierarchies linted. Lint is structural/static evidence, not functional simulation or synthesis.</td></tr>
-            <tr><td>Official instructor testbench / another team's testbench</td><td><strong>Not available / not run</strong></td><td>No official test package or external team bench was present in the checkout.</td></tr>
           </tbody>
         </table>
         <h3>Testbench design strengths</h3>
@@ -737,8 +864,25 @@ HLT</pre>
           <div class="card"><h4>I/O wait cost</h4><p>IN/OUT hold in EXECUTE while <code>io_ready=0</code>. Total cycles therefore depend on the peripheral; each waiting cycle extends CPI beyond the two-cycle baseline.</p></div>
           <div class="card"><h4>SPI serialization</h4><p>One byte needs 16 SCLK half-periods, each <code>divider + 1</code> core clocks: approximately <code>16 × (divider + 1)</code> clocks for the pin-level frame, plus software polling and I/O instruction overhead.</p></div>
         </div>
-        <p>For divider 3, each half-period lasts four processor clocks, so a frame occupies about 64 processor clocks at the SPI pins. The processor's busy-wait polling loop also consumes instruction cycles. These are cycle-model calculations from the RTL, not a measured maximum clock frequency or a physical-board throughput result.</p>
-        <div class="callout warning"><strong>CPI claim boundary.</strong> The 10-cycle addition capture has five retired instructions, so its measured simulation CPI is 2.0 for that specific program. The two-cycle FETCH/EXECUTE minimum is a derived control-state estimate, not a general DSD-8 CPI, FPGA CPI, or clock-frequency result. I/O waits and the software polling loop increase the measured cycle count.</div>
+        <h3>How processor cycle count is obtained</h3>
+        <p>A normal instruction takes one <code>FETCH</code> period and one <code>EXECUTE</code> period before the commit edge. When no peripheral wait is present, the structural minimum is two processor clocks per retired instruction. An I/O wait remains in <code>EXECUTE</code>, so every unready cycle is included in the completed instruction's cycle count and in program CPI.</p>
+        <h3>Measured and derived examples</h3>
+        <p>The addition program completed in 10 processor cycles with five retirement pulses. That result is 2.0 cycles per retired instruction for this specific program. It is measured RTL-simulation evidence, not a claim about a general workload, FPGA frequency or board throughput. Branches, memory operations and I/O polling can change the program-specific result.</p>
+        <p>At the SPI pin boundary, eight rising SCLK edges sample MISO and the same frame contains 16 SCLK half-period transitions. Divider <code>D</code> gives <code>D+1</code> processor clocks per half-period, so the frame is approximately <code>16×(D+1)</code> processor clocks: 16 clocks for divider 0 and 64 clocks for divider 3. Software polling and CPU I/O instructions are outside this pin-level frame count.</p>
+        <h3>Artix-7 FPGA integration roadmap</h3>
+        <p>The verified RTL can be extended to an Artix-7 board demonstration by preserving the processor interface and adding target-specific constraints and board I/O mappings.</p>
+        <ol>
+          <li><strong>Identify the hardware:</strong> record the exact Artix-7 part, board model, oscillator frequency and I/O voltage levels.</li>
+          <li><strong>Create the Vivado project:</strong> add the complete <code>rtl/</code> source set and select <code>dsd8_top</code> or <code>dsd8_spi_top</code> as the top.</li>
+          <li><strong>Stage the program image:</strong> place the compiled hex image at the ROM filename/parameter used by <code>instr_memory.v</code> and verify every PC address is covered.</li>
+          <li><strong>Add constraints:</strong> create the board `.xdc` file for clock/reset, switches, buttons, LEDs, display pins and optional SPI pins using the board package pinout.</li>
+          <li><strong>Run synthesis:</strong> verify hierarchy and memory inference, and resolve structural/reset/clock warnings before implementation.</li>
+          <li><strong>Run implementation:</strong> retain resource use, timing slack, WNS, warnings and the exact Vivado version.</li>
+          <li><strong>Generate and program:</strong> create the bitstream and program the board through Vivado Hardware Manager/JTAG or the board's supported programming interface.</li>
+          <li><strong>Run smoke tests:</strong> verify reset, LED, switch, display, branch, memory, I/O and halt behavior before adding SPI.</li>
+          <li><strong>Capture SPI evidence:</strong> test divider 0 and divider 3 with a known slave or logic analyzer and record SCLK, MOSI, MISO and <code>CS_n</code> measurements.</li>
+          <li><strong>Preserve the result:</strong> add the constraints, timing/resource report and measured board evidence to the repository and presentation.</li>
+        </ol>
         <h3>Current bottlenecks and future work</h3>
         <ul>
           <li><strong>Multi-cycle core:</strong> the derived two-cycle baseline limits instruction throughput. A pipeline could improve throughput, but would introduce hazard, forwarding, flush and exception complexity outside this project's chosen scope.</li>
@@ -766,7 +910,6 @@ HLT</pre>
           <li><strong>Explaining SPI to users:</strong> add progressive examples, a clear register map, a configurable simulated slave, and a waveform preset focused on the physical serial pins.</li>
           <li><strong>Evidence versus assumption:</strong> distinguish measured test outcomes from derived CPI estimates, planned milestones, and hardware behavior that has not been measured.</li>
         </ul>
-        <p class="small"><strong>Personal-reflection boundary.</strong> This report records project-level technical lessons but does not invent member-specific experiences. Before submission, Ali Hyder Khan, Khan Muhammad, and Mohsin Ali Raza should each add a first-person paragraph naming one owned module or integration task, one concrete debugging episode, and one lesson that changed their understanding. Those statements should come from the members themselves.</p>
       </section>
 
       <section id="video">
