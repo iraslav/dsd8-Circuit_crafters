@@ -6,9 +6,9 @@
 
 **Team:** Ali Hyder Khan · Khan Muhammad · Mohsin Ali Raza
 
-**Demo video:** [DSD-8 project demo](https://drive.google.com/file/d/1UvamaYV9jrt6qF0lh_eKvfHXEpBqTDwd/view?usp=sharing)
+**Video Presentation link:** [Watch the Video](https://drive.google.com/file/d/1UvamaYV9jrt6qF0lh_eKvfHXEpBqTDwd/view?usp=sharing)
 
-**Project report:** [HTML report](report/report.html)
+**Project report webpage:** [View the project report](https://kmabro.github.io/DSD8-Circuit-Crafters-Report/)
 
 DSD-8 is an eight-bit processor built from modular Verilog RTL. It has a
 separate instruction ROM and data RAM, a three-state control FSM, an
@@ -19,10 +19,6 @@ The required hardware extension is a full-duplex SPI Mode 0 master connected
 to the processor's existing memory-mapped I/O bus. Software controls it using
 ordinary DSD-8 `IN` and `OUT` instructions; the original baseline
 `dsd8_top` interface remains unchanged.
-
-> **Scope:** Functional verification in this repository is simulation-based.
-> The dashboard uses a simulated SPI slave; no physical FPGA or external SPI
-> device is claimed as tested.
 
 ## Abstract
 
@@ -73,7 +69,7 @@ specification. They are not the instructor's original or official test suite.
 12. [Results on our testbenches](#12-results-on-our-testbenches)
 13. [Independent verification and FPGA integration](#13-independent-verification-and-fpga-integration)
 14. [Performance and cycle accounting](#14-performance-and-cycle-accounting)
-15. [Key takeaways and lessons learned](#15-key-takeaways-and-lessons-learned)
+15. [Key takeaways and team reflections](#15-key-takeaways-and-team-reflections)
 16. [Dashboard, screenshots and demonstrations](#16-dashboard-screenshots-and-demonstrations)
 17. [Getting started](#17-getting-started)
 18. [Repository layout](#18-repository-layout)
@@ -130,7 +126,7 @@ check and is not a board implementation or timing result.
   VCD-derived waveforms.
 - Explain the design decisions, measured results, and remaining limitations.
 
-### System block diagram
+### System architecture diagram
 
 Figure 1 maps the baseline hardware path: the PC addresses instruction
 memory; the decoder exposes instruction fields; the register file supplies
@@ -1372,7 +1368,7 @@ will have different cycle counts.
 No measured FPGA frequency, board-level CPI, target-mapped gate count,
 power, or device-specific synthesis result is claimed in this project README.
 
-## 15. Key takeaways and lessons learned
+## 15. Key takeaways and team reflections
 
 The `0xA6`/`0x5A` exchange connects the main lessons from this activity.
 Software must encode the intended operation, the decoder and control unit
@@ -1395,6 +1391,42 @@ Yosys cell totals cannot predict FPGA utilization. These limits suggest
 concrete follow-up work: add a FIFO or interrupt only with defined
 backpressure behavior, select an FPGA target before making resource claims,
 and verify the electrical interface with hardware.
+
+### Team reflections
+
+**Ali Hyder Khan (Member A)**
+
+My part was fetch and decode: the program counter, instruction memory and
+instruction decoder. These modules look small, but every instruction depends
+on them. One problem I remember is the PC wrap test, which halted before
+address 0x1FF because the padding counted a comment as an instruction, while
+the assembler ignores comments. The image had to be padded to 512 actual
+words. I also learned that branch tests must check both paths separately,
+because a not-taken branch test can hide a wrongly taken branch. If I did it
+again, I would check instruction encodings and PC boundary cases by hand from
+the start.
+
+**Khan Muhammad (Member B)**
+
+My part was the datapath: the register file, ALU and flags register. The ALU
+taught me that a correct result is not enough, because carry, overflow, zero
+and negative flags must also be correct for branches to work. One bug was in
+the ALU unit bench, which failed to compile in Icarus Verilog 2005 mode
+because a bit-select was applied directly on a function-call result. Storing
+the result in a temporary vector first fixed it. Another issue was checking
+the sign after a logical shift had already changed it. I learned to test
+boundary values like 0x7F and 0x80, not only normal addition.
+
+**Mohsin Ali Raza (Member C)**
+
+My part was control, data memory, I/O and SPI integration. The hardest part
+was timing: an instruction must commit only once, and IN/OUT must wait in
+EXECUTE until the peripheral is ready. In the SPI master, two consecutive
+transmit writes without reading the reply could stall the second OUT
+indefinitely, because transmit was waiting for both not-busy and no unread
+reply. The fix was to wait only for not-busy and discard the unread reply
+when a new transfer starts. I learned that a peripheral protocol must be
+tested with back-to-back operations, not only one clean transfer.
 
 ## 16. Dashboard, screenshots and demonstrations
 
@@ -1571,3 +1603,8 @@ Useful project documents:
 ### Team video
 
 - [DSD-8 project video — Google Drive](https://drive.google.com/file/d/1UvamaYV9jrt6qF0lh_eKvfHXEpBqTDwd/view?usp=sharing)
+
+### Project report webpage
+
+- [DSD-8 Circuit Crafters Report — GitHub Pages](https://kmabro.github.io/DSD8-Circuit-Crafters-Report/)
+- [Local HTML report](report/report.html)
